@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.1",
+  "version": "18.2.2-r1",
   "package": "enigma2-plugin-extensions-panelaio",
-  "channel": "stable",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.1_all.ipk",
-  "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/installer.sh",
-  "changelog": "Poprawiony podgląd pod INFO. 141 obrazów skórek offline, 36 podglądów wtyczek, przezroczyste picony z trzech archiwów i nowe ikony menu.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.1_all.deb"
+  "channel": "test",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r1_all.ipk",
+  "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/installer.sh",
+  "changelog": "AIO Panel 18.2.2 RC1: animowane intro, statusy w Moje projekty i lokalny raport po błędzie instalacji. Powrót do 18.2.1 w menu aktualizacji.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r1_all.deb"
 }

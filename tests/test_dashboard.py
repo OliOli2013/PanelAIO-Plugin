@@ -402,7 +402,8 @@ def exercise():
             assert selected.endswith(suffix + ('-pli' if end=='pli' else '') + '$')
         assert action_for_image(action, 'unknown') == action
     if sys.version_info[0] == 2:
-        assert not any('/OpenCamView-Plugin/' in a or '/E2-Doctor-Plugin/' in a or 'youtube_py3-' in a for a in observations[0])
+        assert not any('/OpenCamView-Plugin/' in a or 'youtube_py3-' in a for a in observations[0])
+        assert any('/E2-Doctor-Plugin/' in a for a in observations[0])
     assert observations[0] == observations[1]
     panel['act'].actions['red']()
     assert config.plugins.panelaio.language.value=='PL'

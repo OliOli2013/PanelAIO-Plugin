@@ -19,6 +19,9 @@ from threading import Thread
 
 from Components.Label import Label
 from Components.Pixmap import Pixmap
+from enigma import ePoint
+from skin import parseColor
+from Plugins.SystemPlugins.PanelAIO.core import project_status
 try:
     from Components.config import config
 except Exception:
@@ -197,6 +200,19 @@ def _modern_skin(theme='ocean'):
     return fit_skin(root, legacy._desktop_size())
 
 
+_INTRO_STEPS = 22
+_INTRO_COLORS = ('#162C3F', '#1A4562', '#1C6A8D', '#1BACDC', '#7DE7FF')
+
+
+def _intro_widgets(left, top, width):
+    return ''.join(
+        '<widget name="light%d" position="%d,%d" size="%d,5" '
+        'backgroundColor="#162C3F" zPosition="2" />' %
+        (i, left + i * width // _INTRO_STEPS, top,
+         (i + 1) * width // _INTRO_STEPS - i * width // _INTRO_STEPS)
+        for i in range(_INTRO_STEPS))
+
+
 def _loading_skin():
     mode = _screen_mode()
     logo = os.path.join(PLUGIN_PATH, 'logo_original_14.png')
@@ -210,9 +226,9 @@ def _loading_skin():
     <widget name="version" position="562,20" size="136,24" font="Regular;18" halign="right" foregroundColor="#00C2FF" transparent="1" />
     <widget name="stage" position="92,49" size="600,20" font="Regular;16" foregroundColor="#8FA7BE" transparent="1" />
     <widget name="message" position="34,104" size="652,130" font="Regular;22" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
-    <eLabel position="34,252" size="652,1" backgroundColor="#1E789E"  zPosition="-10" />
+    %s
     <widget name="tip" position="42,270" size="636,52" font="Regular;16" halign="center" valign="center" foregroundColor="#8FA7BE" transparent="1" />
-</screen>""" % logo
+</screen>""" % (logo, _intro_widgets(34, 252, 652))
     return """
 <screen name="AIOModernLoading150" position="center,center" size="900,430" title="AIO Panel" backgroundColor="#07111D">
     <eLabel position="0,0" size="900,430" backgroundColor="#07111D"  zPosition="-10" />
@@ -222,9 +238,9 @@ def _loading_skin():
     <widget name="version" position="690,25" size="180,28" font="Regular;22" halign="right" foregroundColor="#00C2FF" transparent="1" />
     <widget name="stage" position="118,62" size="750,24" font="Regular;20" foregroundColor="#8FA7BE" transparent="1" />
     <widget name="message" position="46,132" size="808,160" font="Regular;28" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
-    <eLabel position="46,322" size="808,1" backgroundColor="#1E789E"  zPosition="-10" />
+    %s
     <widget name="tip" position="58,344" size="784,62" font="Regular;20" halign="center" valign="center" foregroundColor="#8FA7BE" transparent="1" />
-</screen>""" % logo
+</screen>""" % (logo, _intro_widgets(46, 322, 808))
 
 
 def _system_language():
@@ -253,6 +269,41 @@ def _truncate(text, limit):
     return value[:max(0, limit - 1)].rstrip() + u'…'
 
 
+class ProjectInfoScreen(legacy.AIOTextViewerScreen):
+    def __init__(self, session, panel, action, title):
+        self.panel = panel
+        self.action = action
+        self.lang = panel.lang
+        self.alive = True
+        content = self._content(panel._current_project_state(action))
+        legacy.AIOTextViewerScreen.__init__(self, session, legacy.ensure_str(title),
+                                           legacy.ensure_str(content))
+        self.onClose.append(self._project_closed)
+        self.onLayoutFinish.append(self._request_project_status)
+        if panel._media:
+            keys = ('Zielony: podgląd • EXIT: wróć' if self.lang == 'PL' else 'Green: preview • EXIT: back')
+            self['help'].setText(legacy.ensure_str(keys))
+            self['preview_key'] = legacy.ActionMap(['ColorActions'], {'green': self._open_project_preview}, -1)
+
+    def _content(self, state):
+        from Plugins.SystemPlugins.PanelAIO.data.owned_projects import project_description
+        return u'%s\n\n%s' % (legacy.ensure_unicode(project_description(self.action, self.lang)),
+                               legacy.ensure_unicode(project_status.status_details(state, self.lang)))
+
+    def _request_project_status(self):
+        self.panel._request_project_status(self.action, self._update_project_status)
+
+    def _update_project_status(self, state):
+        if self.alive:
+            self['text'].setText(legacy.ensure_str(self._content(state)))
+
+    def _project_closed(self):
+        self.alive = False
+
+    def _open_project_preview(self):
+        self.panel._open_media_support()
+
+
 class ModernPanelAIO(legacy.PanelAIO):
     modern_skin_name = ['PanelAIODashboard181']
 
@@ -270,6 +321,8 @@ class ModernPanelAIO(legacy.PanelAIO):
         self._miss_until = {}
         self._pixel_paths = {}
         self._setting_tabs = False
+        self._project_cache = {}
+        self._project_pending = {}
         legacy.PanelAIO.__init__(self, session, fetched_data)
         self['skin_preview'] = Pixmap()
         self.onClose.append(self._cancel_preview_timer)
@@ -482,6 +535,57 @@ class ModernPanelAIO(legacy.PanelAIO):
             return 'Restores a previously created and validated backup.'
         return 'Press OK to review the confirmation and run this function.'
 
+    def _current_project_state(self, action):
+        cached = self._project_cache.get(action)
+        if cached and time.time() - cached[0] < 60:
+            return cached[1]
+        return project_status.local_project_status(action)
+
+    def _request_project_status(self, action, callback=None):
+        cached = self._project_cache.get(action)
+        if cached and time.time() - cached[0] < 60:
+            if callback:
+                callback(cached[1])
+            return
+        if action in self._project_pending:
+            if callback:
+                self._project_pending[action].append(callback)
+            return
+        self._project_pending[action] = [callback] if callback else []
+
+        def worker():
+            try:
+                state = project_status.collect_project_status(action)
+            except Exception:
+                state = project_status.local_project_status(action)
+            legacy.reactor.callFromThread(self._project_status_ready, action, state)
+        thread = Thread(target=worker)
+        thread.daemon = True
+        thread.start()
+
+    def _installation_callback(self, action='', operation='', status_path=None):
+        finished = legacy.PanelAIO._installation_callback(self, action, operation, status_path)
+        project_action = action or ('CMD:INSTALL_PICON_UPDATER' if operation == 'piconupdater' else '')
+        if not project_status.project_for_action(project_action):
+            return finished
+
+        def update_state(result):
+            self._project_cache.pop(project_action, None)
+            if not getattr(self, '_closed', True):
+                self._refresh_modern_ui()
+            return finished(result)
+        return update_state
+
+    def _project_status_ready(self, action, state):
+        callbacks = self._project_pending.pop(action, ())
+        if getattr(self, '_closed', True):
+            return
+        self._project_cache[action] = (time.time(), state)
+        for callback in callbacks:
+            callback(state)
+        if self._current_item()[1] == action:
+            self._refresh_modern_ui()
+
     def _refresh_modern_ui(self):
         if not self._media_ready:
             return
@@ -509,12 +613,16 @@ class ModernPanelAIO(legacy.PanelAIO):
                 if not description:
                     description = self._fallback_description(action)
                 try:
-                    state = _plugin_status_text(action, self.lang)
+                    if project_status.project_for_action(action):
+                        state = project_status.status_summary(self._current_project_state(action), self.lang)
+                        self._request_project_status(action)
+                    else:
+                        state = _plugin_status_text(action, self.lang)
                 except Exception:
                     state = ''
                 description = legacy.ensure_unicode(description)
                 if state:
-                    description = (description.rstrip() + u'\\n\\n' + legacy.ensure_unicode(state)).strip()
+                    description = (legacy.ensure_unicode(state) + u'\n\n' + description.lstrip()).strip()
                 if action == 'CMD:AIO_APPEARANCE':
                     description = (u'Wybierz motyw, ikony menu i podglądy multimediów.' if self.lang == 'PL'
                                    else u'Choose a theme, menu icons and media previews.')
@@ -524,7 +632,9 @@ class ModernPanelAIO(legacy.PanelAIO):
                         label = u'Przykładowe bukiety: ' if self.lang == 'PL' else u'Sample bouquets: '
                         description = label + u', '.join(groups) + u'\n' + description
                 self._detail_text = description
-                if self._media:
+                if project_status.project_for_action(action) and category_icon == 'projects':
+                    description = u'INFO  ·  ' + (u'Status i wersje' if self.lang == 'PL' else u'Status and versions') + u'\n' + description
+                elif self._media:
                     kind = self._media_label()
                     hint = u'INFO  ·  ' + kind
                     description = hint + u'\\n' + description
@@ -618,6 +728,13 @@ class ModernPanelAIO(legacy.PanelAIO):
         self._refresh_modern_ui()
 
     def open_support(self):
+        if self._focus == 'menu':
+            name, action = self._current_item()[:2]
+            if project_status.project_for_action(action):
+                return self.sess.open(ProjectInfoScreen, self, action, _strip_leading_symbol(name))
+        return self._open_media_support()
+
+    def _open_media_support(self):
         if self._focus != 'menu' or not self._media:
             return legacy.PanelAIO.open_support(self)
         name, action = self._current_item()[:2]
@@ -680,14 +797,56 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         self.skin = fit_skin(themed_skin(_loading_skin(), preferences()[0]), legacy._desktop_size())
         self.skinName = ['AIOModernLoading150']
         self['logo'] = Pixmap()
+        rect = ET.fromstring(self.skin).find("widget[@name='logo']")
+        self._intro_logo_position = tuple(int(v) for v in rect.get('position').split(','))
+        self._intro_logo_frame = 0
         self['title'] = Label('AIO Panel')
         self['version'] = Label('v%s' % legacy.VER)
         self['stage'] = Label('')
         self['tip'] = Label('')
+        for i in range(_INTRO_STEPS):
+            self['light%d' % i] = Label('')
+        self._intro_timer = None
+        self._intro_phase = -4
+        self._intro_running = False
+        self._intro_palette = tuple(parseColor(color) for color in _INTRO_COLORS)
         self.onLayoutFinish.append(self._modern_loading_ready)
         self.onClose.append(self._stop_loading)
 
+    def _stop_intro(self):
+        self._intro_running = False
+        timer = self._intro_timer
+        self._intro_timer = None
+        if timer is not None and timer.active():
+            timer.cancel()
+
+    def _animate_intro(self):
+        if not self._intro_running or self._panel_opened:
+            return
+        try:
+            if self._intro_logo_frame <= 6:
+                logo = self['logo'].instance
+                if logo is not None:
+                    x, y = self._intro_logo_position
+                    offset = (6 - self._intro_logo_frame) ** 2 // 2
+                    logo.move(ePoint(x - offset, y))
+                self._intro_logo_frame += 1
+            for i in range(_INTRO_STEPS):
+                widget = self['light%d' % i].instance
+                if widget is not None:
+                    level = max(0, 4 - abs(i - self._intro_phase))
+                    widget.setBackgroundColor(self._intro_palette[level])
+        except Exception:
+            # Cosmetic animation must never interrupt the receiver startup.
+            self._stop_intro()
+            return
+        self._intro_phase += 1
+        if self._intro_phase >= _INTRO_STEPS + 4:
+            self._intro_phase = -4
+        self._intro_timer = legacy.reactor.callLater(0.055, self._animate_intro)
+
     def _stop_loading(self):
+        self._stop_intro()
         self._panel_opened = True
         timer = self._loading_timeout_call
         if timer is not None and timer.active():
@@ -699,7 +858,10 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
                 self['logo'].instance.setPixmapFromFile(os.path.join(PLUGIN_PATH, 'logo_original_14.png'))
         except Exception:
             pass
-        self['title'].setText('AIO Panel')
+        self['title'].setText('AIO Panel  ·  AIO Team')
+        if not self._intro_running and not self._panel_opened:
+            self._intro_running = True
+            self._animate_intro()
         self['version'].setText('v%s' % legacy.VER)
         if _system_language() == 'PL':
             self['stage'].setText('Inicjalizacja bezpiecznego środowiska')
@@ -727,6 +889,7 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if getattr(self, '_panel_opened', True):
             return
         self._panel_opened = True
+        self._stop_intro()
         try:
             if self._loading_timeout_call is not None and self._loading_timeout_call.active():
                 self._loading_timeout_call.cancel()

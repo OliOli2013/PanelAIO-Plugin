@@ -4,16 +4,21 @@ set -u
 
 REPO='OliOli2013/PanelAIO-Plugin'
 BRANCH="${1:-main}"
+ROLLBACK_FROM='18.2.2-r1'
+ROLLBACK_TO='18.2.1'
+ROLLBACK_REF='16f348418de708cfca03b19b6f5f575ebe2f06f5'
 
 case "$BRANCH" in
-    main|test) ;;
+    main|test|rollback) ;;
     *)
         echo 'Unsupported branch' >&2
         exit 2
         ;;
 esac
 
-BASE="https://raw.githubusercontent.com/$REPO/$BRANCH"
+REF="$BRANCH"
+[ "$BRANCH" != rollback ] || REF="$ROLLBACK_REF"
+BASE="https://raw.githubusercontent.com/$REPO/$REF"
 DST='/usr/lib/enigma2/python/Plugins/SystemPlugins/PanelAIO'
 PKG='enigma2-plugin-extensions-panelaio'
 WORK=''
@@ -129,8 +134,11 @@ aio_secure_download "$BASE/version.txt" "$WORK/version.txt" 30 2 >> "$LOG" 2>&1 
 
 VERSION=$(tr -d '\r\n ' < "$WORK/version.txt")
 
-printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' \
-    || fail 'Invalid version response'
+case "$BRANCH" in
+    main) printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail 'Invalid stable version response' ;;
+    test) printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$' || fail 'Invalid test version response' ;;
+    rollback) [ "$VERSION" = "$ROLLBACK_TO" ] || fail 'Unexpected rollback target version' ;;
+esac
 
 NAME="${PKG}_${VERSION}_all.$FORMAT"
 
@@ -139,8 +147,9 @@ RELEASE="https://github.com/$REPO/releases/download/$VERSION/$NAME"
 MIRROR="$BASE/release/$NAME"
 
 if ! aio_secure_download "$MIRROR" "$WORK/update.ipk" 180 2 >> "$LOG" 2>&1; then
+    [ "$BRANCH" != rollback ] || fail 'Pinned stable package unavailable; downgrade was not performed'
     aio_secure_download "$RELEASE" "$WORK/update.ipk" 180 2 >> "$LOG" 2>&1 \
-        || fail 'IPK missing in both repository mirror and GitHub Release'
+        || fail 'Package missing in both repository mirror and GitHub Release'
 fi
 
 aio_secure_download "$BASE/SHA256SUMS.txt" "$WORK/SHA256SUMS.txt" 30 2 >> "$LOG" 2>&1 \
@@ -164,17 +173,7 @@ META=$("$PY" "$WORK/core/ipk_validator.py" \
 [ "$META" = "OK|$PKG|$VERSION|all" ] \
     || fail 'Package metadata does not match advertised version'
 
-if [ "$FORMAT" = ipk ]; then
-    CURRENT=$(opkg list-installed "$PKG" 2>/dev/null | awk -v p="$PKG" '$1==p {print $3; exit}')
-    if [ -n "$CURRENT" ] && opkg compare-versions "$CURRENT" '>>' "$VERSION"; then
-        fail 'Installed package is newer. Downgrade was not performed.'
-    fi
-else
-    CURRENT=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null || true)
-    if [ -n "$CURRENT" ] && dpkg --compare-versions "$CURRENT" gt "$VERSION"; then
-        fail 'Installed package is newer. Downgrade was not performed.'
-    fi
-fi
+
 FREE=$(aio_free_kb "$(dirname "$DST")")
 case "$FREE" in ''|*[!0-9]*) fail 'Cannot determine free flash space' ;; esac
 [ "$FREE" -ge 14336 ] || fail 'Insufficient flash space (14 MiB required)'
@@ -200,6 +199,25 @@ cleanup() {
     aio_release_lock
 }
 
+if [ "$FORMAT" = ipk ]; then
+    CURRENT=$(opkg list-installed "$PKG" 2>/dev/null | awk -v p="$PKG" '$1==p {print $3; exit}')
+    if [ "$BRANCH" != rollback ] && [ -n "$CURRENT" ] && opkg compare-versions "$CURRENT" '>>' "$VERSION"; then
+        fail 'Installed package is newer. Downgrade was not performed.'
+    fi
+else
+    CURRENT=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null || true)
+    if [ "$BRANCH" != rollback ] && [ -n "$CURRENT" ] && dpkg --compare-versions "$CURRENT" gt "$VERSION"; then
+        fail 'Installed package is newer. Downgrade was not performed.'
+    fi
+fi
+# Refuse the explicit downgrade unless BOTH the installed package and the
+# payload on disk are exactly the supported beta. Check while holding locks.
+if [ "$BRANCH" = rollback ]; then
+    CURRENT_FILE=$(cat "$DST/version.txt" 2>/dev/null || true)
+    [ "$CURRENT" = "$ROLLBACK_FROM" ] && [ "$CURRENT_FILE" = "$ROLLBACK_FROM" ] \
+        || fail 'Rollback is only allowed from the supported installed beta'
+fi
+
 printf '[AIO] Installing %s\n' "$VERSION" | tee -a "$LOG"
 
 # IMPORTANT:
@@ -209,11 +227,19 @@ printf '[AIO] Installing %s\n' "$VERSION" | tee -a "$LOG"
 # the AIO package independently before deciding whether the update failed.
 OPKG_RC=0
 if [ "$FORMAT" = ipk ]; then
-    opkg --force-reinstall install "$WORK/update.ipk" >> "$LOG" 2>&1 || OPKG_RC=$?
+    if [ "$BRANCH" = rollback ]; then
+        opkg --force-downgrade install "$WORK/update.ipk" >> "$LOG" 2>&1 || OPKG_RC=$?
+    else
+        opkg --force-reinstall install "$WORK/update.ipk" >> "$LOG" 2>&1 || OPKG_RC=$?
+    fi
     INSTALLED=$(opkg list-installed "$PKG" 2>/dev/null | awk -v p="$PKG" '$1==p {print $3; exit}')
     PKG_STATUS=$(opkg status "$PKG" 2>/dev/null | awk -F': ' '$1=="Status" {print $2; exit}')
 else
-    dpkg -i "$WORK/update.ipk" >> "$LOG" 2>&1 || OPKG_RC=$?
+    if [ "$BRANCH" = rollback ]; then
+        dpkg --force-downgrade -i "$WORK/update.ipk" >> "$LOG" 2>&1 || OPKG_RC=$?
+    else
+        dpkg -i "$WORK/update.ipk" >> "$LOG" 2>&1 || OPKG_RC=$?
+    fi
     INSTALLED=$(dpkg-query -W -f='${Version}' "$PKG" 2>/dev/null || true)
     PKG_STATUS=$(dpkg-query -W -f='${Status}' "$PKG" 2>/dev/null || true)
 fi

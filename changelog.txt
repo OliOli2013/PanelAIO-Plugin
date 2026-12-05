@@ -1,3 +1,8 @@
+18.2.2-r1 (standardowa wersja testowa)
+- Animacja startowa AIO Team bez dodatkowego czasu ładowania.
+- Status, wersje i zgodność w Moje projekty dla NeoRadio, PiconUpdatera i E2 Doctor.
+- Podgląd i zapis lokalnego, oczyszczonego raportu po nieudanej instalacji.
+
 AIO Panel 18.2.1
 • Nowe okno pod klawiszem INFO. EXIT wraca do tej samej pozycji. Obsługa błędów dekodowania i niedostępnych zdjęć.
 • Galeria offline obejmuje skórki z dalszych stron feedu. INFO powiększa zdjęcie. Przy skórce bez znanej grafiki można poszukać podglądu w pakiecie odbiornika.
