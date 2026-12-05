@@ -5,66 +5,74 @@ from xml.etree import ElementTree as ET
 
 
 def test_intro(runtime, modern, main):
+    from Plugins.SystemPlugins.PanelAIO.ui import startup
     session = Session()
-    class TimedCall(object):
-        def __init__(self, func, args):
-            self.pending = True
-            self.func, self.args = func, args
-        def active(self):
-            return self.pending
-        def cancel(self):
-            self.pending = False
-        def fire(self):
-            assert self.pending
-            self.cancel()
-            self.func(*self.args)
+    setting = startup.startup_intro_setting()
+    original_asset = startup._ART
+    payload = {'repo_lists': [], 's4a_lists_full': []}
 
-    old_clock, old_later = modern._intro_clock, runtime.reactor.callLater
-    now = [100.0]
-    modern._intro_clock = lambda: now[0]
-    runtime.reactor.callLater = lambda delay, f, *args: TimedCall(f, args)
+    def open_start():
+        main.open_main(session)
+        assert session.last[0] is modern.ModernLoadingScreen
+        callback = session.callback
+        loading = session.activate_last_dialog()
+        return loading, callback
+
     try:
-        for dims in ((720, 576), (1280, 720), (1920, 1080)):
+        for dims in ((720, 576), (1280, 720), (1920, 1080), (3840, 2160)):
             Geometry.dims = dims
-            main.open_main(session)
-            assert session.last[0] is modern.ModernLoadingScreen
-            loading = session.activate_last_dialog()
+            loading, callback = open_start()
             skin = ET.fromstring(loading.skin)
-            assert skin.find("widget[@name='intro']") is not None
-            assert loading._intro_running and loading._intro_timer.active()
-            file0 = loading['intro'].instance.path
-            assert file0.endswith('signal_00.png')
-            data = {'repo_lists': [], 's4a_lists_full': []}
-            loading._open_panel_safe(data)
-            assert loading._intro_finish_call.active() and not hasattr(loading, 'result')
-            for index in range(1, 8):
-                now[0] += 0.075
-                loading._intro_timer.fire()
-                assert loading['intro'].instance.path.endswith('signal_%02d.png' % index)
-            waiting = loading._intro_timer
-            now[0] += 0.4
-            loading._intro_finish_call.fire()
-            assert loading.result == (data,)
-            assert not waiting.active() and not loading._intro_running
-            phase = loading._intro_phase
-            loading._animate_intro()
-            assert loading._intro_phase == phase
-            loading._open_panel_safe({'unexpected': True})
-            assert loading.result == (data,)
-            session.callback(*loading.result)
-            assert session.last[:2] == (modern.ModernPanelAIO, (data,))
-        original_frames = modern._INTRO_FRAMES
-        try:
-            modern._INTRO_FRAMES = ('/missing-intro.png',)
-            main.open_main(session)
-            loading = session.activate_last_dialog()
-            loading._open_panel_safe({})
-            assert not loading._intro_running and hasattr(loading, 'result')
-        finally:
-            modern._INTRO_FRAMES = original_frames
+            assert skin.get('size') == '%d,%d' % dims and skin.get('flags') == 'wfNoBorder'
+            assert loading['brand'].instance.path.endswith('aio_panel.png')
+            assert not loading['fallback'].visible and not loading['message'].visible
+            assert loading['progress'].value_range == (0, 100)
+            loading._open_panel_safe(payload)
+            assert not hasattr(loading, 'result')
+            timer = loading._timer
+            tick = timer.callback[0]
+            for i in range(29):
+                tick()
+                assert not hasattr(loading, 'result')
+            assert loading['progress'].value == 96
+            tick()
+            assert loading['progress'].value == 100 and not timer.active()
+            assert loading.result == (payload,)
+            callback(*loading.result)
+            assert session.last[:2] == (modern.ModernPanelAIO, (payload,))
+
+        waiting, callback = open_start()
+        waiting['intro_actions'].actions['ok']()
+        assert waiting['message'].visible and not waiting['brand'].visible
+        assert not hasattr(waiting, 'result')
+        waiting._open_panel_safe(payload)
+        callback(*waiting.result)
+        assert session.last[:2] == (modern.ModernPanelAIO, (payload,))
+
+        aborted, callback = open_start()
+        aborted['intro_actions'].actions['cancel']()
+        aborted._open_panel_safe(payload)
+        assert aborted.result == (None,)
+        callback(*aborted.result)
+        assert session.last[0] is modern.ModernLoadingScreen
+
+        startup._ART = '/missing-aio-panel-title.png'
+        missing, callback = open_start()
+        assert missing['fallback'].visible and missing._timer is not None
+        missing._open_panel_safe(payload)
+        missing['intro_actions'].actions['ok']()
+        assert missing.result == (payload,)
+
+        setting.value = False
+        disabled, callback = open_start()
+        assert disabled._timer is None and not disabled._intro_active
+        assert ET.fromstring(disabled.skin).find("widget[@name='brand']") is None
+        disabled._open_panel_safe(payload)
+        assert disabled.result == (payload,)
     finally:
+        startup._ART = original_asset
+        setting.value = True
         Geometry.dims = (1280, 720)
-        modern._intro_clock, runtime.reactor.callLater = old_clock, old_later
 
 
 def test_card(runtime, modern):
@@ -109,7 +117,8 @@ def main():
     assert runtime._self_update_version_key('18.2.2~rc1') < runtime._self_update_version_key('18.2.2')
     assert runtime._self_update_version_key('18.2.2') < runtime._self_update_version_key('18.2.2-r1')
     assert runtime._self_update_version_key('18.2.2-r1') < runtime._self_update_version_key('18.2.2-r2')
-    print('OK: PNG intro frames, fast-start visibility, missing asset fallback, cancellation, project INFO, RC upgrade ordering')
+    assert runtime._self_update_version_key('18.2.2-r2') < runtime._self_update_version_key('18.2.2-r3')
+    print('OK: full-screen title, background load gate, 30 timer ticks, skip, exit, disable, fallback and project INFO')
 
 
 if __name__ == '__main__':

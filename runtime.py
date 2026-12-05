@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r2
+Wersja 18.2.2-r3
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r2")
+VER = _read_local_version("18.2.2-r3")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -5123,7 +5123,11 @@ class PanelAIO(Screen):
             tools_menu = list(SYSTEM_TOOLS_PL if lang == 'PL' else SYSTEM_TOOLS_EN)
             tools_menu.insert(0, ('Wygląd panelu' if lang == 'PL' else 'Panel appearance', 'CMD:AIO_APPEARANCE'))
             diag_menu = list(DIAGNOSTICS_PL if lang == 'PL' else DIAGNOSTICS_EN)
-            if _read_local_version('') == '18.2.2-r2':
+            from Plugins.SystemPlugins.PanelAIO.ui.startup import startup_intro_setting
+            intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
+            diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
+                              'CMD:AIO_STARTUP_INTRO'))
+            if _read_local_version('') == '18.2.2-r3':
                 label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
@@ -5467,9 +5471,9 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r2':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r2.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r2.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.2-r3':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r3.' if pl else
+                                'Rollback is available only from Beta 18.2.2-r3.', MessageBox.TYPE_INFO)
             return
         text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
@@ -5480,7 +5484,7 @@ class PanelAIO(Screen):
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r2'):
+                or _read_local_version('') != '18.2.2-r3'):
             return
         self._self_update_running = True
         title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
@@ -6380,6 +6384,14 @@ class PanelAIO(Screen):
             elif key == 'CHECK_FOR_UPDATES': self.check_for_updates_manual()
             elif key == 'SHOW_PENDING_AIO_UPDATE': self.show_detected_update_prompt()
             elif key == 'ROLLBACK_AIO_STABLE': self._offer_stable_rollback()
+            elif key == 'AIO_STARTUP_INTRO':
+                from Plugins.SystemPlugins.PanelAIO.ui.startup import startup_intro_setting
+                setting = startup_intro_setting()
+                setting.value = not setting.value
+                setting.save()
+                if configfile is not None:
+                    configfile.save()
+                self.set_language(self.lang)
             elif key == 'UPDATE_SATELLITES_XML': run_command_in_background(self.sess, title, ['/bin/sh ' + _safe_shell_arg(os.path.join(PLUGIN_PATH, 'update_satellites_xml.sh'))], callback_on_finish=self.reload_settings_python)
             elif key == 'INSTALL_SERVICEAPP': run_command_in_background(self.sess, title, ['opkg update && opkg install enigma2-plugin-systemplugins-serviceapp exteplayer3 gstplayer && opkg install uchardet --force-reinstall'])
             elif key == 'IPTV_DEPS': self.install_iptv_deps()

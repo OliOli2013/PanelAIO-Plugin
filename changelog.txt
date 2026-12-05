@@ -1,3 +1,7 @@
+18.2.2-r3 (Test/Beta)
+- Pełnoekranowa czołówka na wzór IPTV Dream. Lokalne logo AIO Panel, animowany pasek, OK pomija, EXIT zamyka, przełącznik w menu.
+- Zachowano powrót do Stable 18.2.1.
+
 18.2.2-r2 (Test/Beta)
 - Poprawiono intro po teście na tunerze: 12 klatek PNG, animacja fali w centrum, minimalna widoczność ok. 0,85 s.
 - Zachowano powrót z tej wersji do Stable 18.2.1.

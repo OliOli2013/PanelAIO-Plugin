@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.2-r2",
+  "version": "18.2.2-r3",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "test",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r2_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r3_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/installer.sh",
-  "changelog": "AIO Panel 18.2.2 RC2: poprawione animowane intro, 12 klatek fali sygnału w centrum i zachowany powrót do Stable 18.2.1.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r2_all.deb"
+  "changelog": "AIO Panel 18.2.2 RC3: pełnoekranowa czołówka na wzór IPTV Dream, OK pomija, EXIT zamyka. Powrót do Stable 18.2.1 pozostaje dostępny.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r3_all.deb"
 }

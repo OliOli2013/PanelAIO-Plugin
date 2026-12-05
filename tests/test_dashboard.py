@@ -100,6 +100,13 @@ class Widget(Component):
         self.highlight = value
 
 
+class ProgressBar(Widget):
+    def setRange(self, value_range):
+        self.value_range = value_range
+    def setValue(self, value):
+        self.value = value
+
+
 class Rows(Widget):
     def setForegroundColorSelected(self, color):
         self.selected_foreground = color
@@ -197,6 +204,7 @@ def setup():
            MultiContentEntryPixmapAlphaBlend=lambda **kw: kw)
     for name, obj in [('ActionMap',Bindings),('Label',Widget),('MenuList',Rows),('Pixmap',Widget)]:
         module('Components.'+name, **{name:obj})
+    module('Components.ProgressBar', ProgressBar=ProgressBar)
     module('Plugins.Plugin', PluginDescriptor=Box)
     for name in ('Screen','Console','ChoiceBox','MessageBox','InputBox','Standby'):
         module('Screens.'+name, **{('TryQuitMainloop' if name=='Standby' else name):Screen})
@@ -256,7 +264,8 @@ def check_theme_controls(panel, session, appearance, modern):
             assert panel['menu'].selected_background == appearance.PALETTES[key][-1]
             assert panel['sidebar'].selected_foreground == '#FFFFFF'
             loading = modern.ModernLoadingScreen(session)
-            assert ET.fromstring(loading.skin).get('backgroundColor') == panel.instance.background
+            assert ET.fromstring(loading.skin).get('flags') == 'wfNoBorder'
+            assert ET.fromstring(loading.skin).get('backgroundColor') == '#030b22'
 
 
 def exercise():
@@ -282,6 +291,7 @@ def exercise():
     assert session.last[0] is modern.ModernLoadingScreen
     loading = session.last[0](session)
     loading._open_panel_safe(data)
+    loading._skip_intro()
     session.callback(*loading.result)
     assert session.last[:2] == (modern.ModernPanelAIO,(data,))
     panel = modern.ModernPanelAIO(session, data)

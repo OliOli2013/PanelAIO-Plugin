@@ -30,6 +30,7 @@ from Plugins.SystemPlugins.PanelAIO.core import media_catalog, skin_previews
 from Plugins.SystemPlugins.PanelAIO.ui.appearance import (
     AppearanceScreen, PreviewScreen, PALETTES, apply_colors, fit_skin, preferences, themed_skin, place_preview)
 from Plugins.SystemPlugins.PanelAIO.ui.media_details import FeatureCardScreen
+from Plugins.SystemPlugins.PanelAIO.ui.startup import ModernLoadingScreen
 from Plugins.SystemPlugins.PanelAIO.ui.media_list import CATEGORY_ICONS, MediaMenu
 from Plugins.SystemPlugins.PanelAIO.core.plugin_state import status_text as _plugin_status_text
 
@@ -196,42 +197,6 @@ def _modern_skin(theme='ocean'):
         node.attrib.pop('selectionPixmap', None)
         node.set('backgroundColorSelected', PALETTES[theme][-1])
     return fit_skin(root, legacy._desktop_size())
-
-
-_INTRO_FRAMES = tuple(_asset('intro/signal_%02d.png' % i) for i in range(12))
-_INTRO_FRAME_DELAY = 0.075
-_INTRO_MIN_VISIBLE = 0.85
-_intro_clock = getattr(time, 'monotonic', time.time)
-
-
-def _loading_skin():
-    mode = _screen_mode()
-    logo = os.path.join(PLUGIN_PATH, 'logo_original_14.png')
-    if mode == 'small':
-        return """
-<screen name="AIOModernLoading150" position="center,center" size="720,340" title="AIO Panel" backgroundColor="#07111D">
-    <eLabel position="0,0" size="720,340" backgroundColor="#07111D"  zPosition="-10" />
-    <eLabel position="0,0" size="720,78" backgroundColor="#0E1C2C"  zPosition="-10" />
-    <widget name="logo" position="22,13" size="52,52" pixmap="%s" alphatest="blend" scale="1" />
-    <widget name="title" position="92,15" size="470,32" font="Regular;27" foregroundColor="#F2F7FC" transparent="1" />
-    <widget name="version" position="562,20" size="136,24" font="Regular;18" halign="right" foregroundColor="#00C2FF" transparent="1" />
-    <widget name="stage" position="92,49" size="600,20" font="Regular;16" foregroundColor="#8FA7BE" transparent="1" />
-    <widget name="intro" position="100,93" size="520,132" pixmap="%s" zPosition="2" scale="1" />
-    <widget name="message" position="34,228" size="652,42" font="Regular;19" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
-    <widget name="tip" position="42,270" size="636,52" font="Regular;16" halign="center" valign="center" foregroundColor="#8FA7BE" transparent="1" />
-</screen>""" % (logo, _INTRO_FRAMES[0])
-    return """
-<screen name="AIOModernLoading150" position="center,center" size="900,430" title="AIO Panel" backgroundColor="#07111D">
-    <eLabel position="0,0" size="900,430" backgroundColor="#07111D"  zPosition="-10" />
-    <eLabel position="0,0" size="900,98" backgroundColor="#0E1C2C"  zPosition="-10" />
-    <widget name="logo" position="28,16" size="66,66" pixmap="%s" alphatest="blend" scale="1" />
-    <widget name="title" position="118,20" size="560,38" font="Regular;33" foregroundColor="#F2F7FC" transparent="1" />
-    <widget name="version" position="690,25" size="180,28" font="Regular;22" halign="right" foregroundColor="#00C2FF" transparent="1" />
-    <widget name="stage" position="118,62" size="750,24" font="Regular;20" foregroundColor="#8FA7BE" transparent="1" />
-    <widget name="intro" position="190,122" size="520,132" pixmap="%s" zPosition="2" scale="1" />
-    <widget name="message" position="46,268" size="808,62" font="Regular;25" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
-    <widget name="tip" position="58,344" size="784,62" font="Regular;20" halign="center" valign="center" foregroundColor="#8FA7BE" transparent="1" />
-</screen>""" % (logo, _INTRO_FRAMES[0])
 
 
 def _system_language():
@@ -778,129 +743,3 @@ class ModernPanelAIO(legacy.PanelAIO):
             self._health_timer.start(2000, True)
         except Exception:
             pass
-
-
-class ModernLoadingScreen(legacy.AIOLoadingScreen):
-    skin = _loading_skin()
-
-    def __init__(self, session):
-        legacy.AIOLoadingScreen.__init__(self, session)
-        self.skin = fit_skin(themed_skin(_loading_skin(), preferences()[0]), legacy._desktop_size())
-        self.skinName = ['AIOModernLoading150']
-        self['logo'] = Pixmap()
-        self['intro'] = Pixmap()
-        self['title'] = Label('AIO Panel')
-        self['version'] = Label('v%s' % legacy.VER)
-        self['stage'] = Label('')
-        self['tip'] = Label('')
-        self._intro_timer = None
-        self._intro_finish_call = None
-        self._intro_phase = 0
-        self._intro_ready_at = None
-        self._intro_running = False
-        self.onLayoutFinish.append(self._modern_loading_ready)
-        self.onClose.append(self._stop_loading)
-
-    def _stop_intro(self):
-        self._intro_running = False
-        timer = self._intro_timer
-        self._intro_timer = None
-        if timer is not None and timer.active():
-            timer.cancel()
-
-    def _animate_intro(self):
-        if not self._intro_running or self._panel_opened:
-            return
-        try:
-            widget = self['intro'].instance
-            frame = _INTRO_FRAMES[self._intro_phase]
-            if widget is None or not os.path.isfile(frame):
-                raise ValueError('Startup frame not available')
-            widget.setPixmapFromFile(frame)
-        except Exception:
-            # Cosmetic assets must never block access to the panel.
-            self._intro_ready_at = None
-            self._stop_intro()
-            return
-        if self._intro_ready_at is None:
-            self._intro_ready_at = _intro_clock()
-        self._intro_phase = (self._intro_phase + 1) % len(_INTRO_FRAMES)
-        self._intro_timer = legacy.reactor.callLater(_INTRO_FRAME_DELAY, self._animate_intro)
-
-    def _cancel_intro_finish(self):
-        timer = self._intro_finish_call
-        self._intro_finish_call = None
-        if timer is not None and timer.active():
-            timer.cancel()
-
-    def _stop_loading(self):
-        self._stop_intro()
-        self._cancel_intro_finish()
-        self._panel_opened = True
-        timer = self._loading_timeout_call
-        if timer is not None and timer.active():
-            timer.cancel()
-
-    def _modern_loading_ready(self):
-        try:
-            if self['logo'].instance is not None:
-                self['logo'].instance.setPixmapFromFile(os.path.join(PLUGIN_PATH, 'logo_original_14.png'))
-        except Exception:
-            pass
-        self['title'].setText('AIO Panel  ·  AIO Team')
-        if not self._intro_running and not self._panel_opened:
-            self._intro_running = True
-            self._animate_intro()
-        self['version'].setText('v%s' % legacy.VER)
-        if _system_language() == 'PL':
-            self['stage'].setText('Inicjalizacja bezpiecznego środowiska')
-            self['tip'].setText('AIO Panel ładuje dane w tle. Brak odpowiedzi serwera nie zablokuje otwarcia panelu.')
-        else:
-            self['stage'].setText('Initializing the safe runtime environment')
-            self['tip'].setText('AIO Panel loads data in the background. A server timeout will not block the dashboard.')
-
-    def start_loading_process(self):
-        try:
-            self['stage'].setText('Sprawdzanie zależności systemowych' if _system_language() == 'PL' else 'Checking system dependencies')
-        except Exception:
-            pass
-        return legacy.AIOLoadingScreen.start_loading_process(self)
-
-    def start_async_data_load(self):
-        try:
-            self['stage'].setText('Pobieranie list i informacji online' if _system_language() == 'PL' else 'Loading lists and online information')
-            self['message'].setText('Ładowanie danych AIO Panel…' if _system_language() == 'PL' else 'Loading AIO Panel data…')
-        except Exception:
-            pass
-        return legacy.AIOLoadingScreen.start_async_data_load(self)
-
-    def _open_panel_safe(self, fetched_data=None):
-        if getattr(self, '_panel_opened', True):
-            return
-        # If data loads quickly, give the rendered frames time to be seen.
-        if self._intro_ready_at is not None:
-            remaining = _INTRO_MIN_VISIBLE - (_intro_clock() - self._intro_ready_at)
-            if remaining > 0:
-                if self._intro_finish_call is None or not self._intro_finish_call.active():
-                    self._intro_finish_call = legacy.reactor.callLater(remaining, self._finish_after_intro, fetched_data)
-                return
-        self._finish_after_intro(fetched_data)
-
-    def _finish_after_intro(self, fetched_data):
-        if self._panel_opened:
-            return
-        self._panel_opened = True
-        self._cancel_intro_finish()
-        self._stop_intro()
-        try:
-            if self._loading_timeout_call is not None and self._loading_timeout_call.active():
-                self._loading_timeout_call.cancel()
-        except Exception:
-            pass
-        data = fetched_data or self.fetched_data_cache or {
-            'repo_lists': [],
-            's4a_lists_full': [],
-            'best_oscam_version': 'Auto',
-            'local_oscam_version': 'Online'
-        }
-        self.close(data)
