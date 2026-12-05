@@ -40,8 +40,8 @@ def exercise(root):
         handle.write(('ERROR|' + sensitive + '|download|log=/tmp/sensitive\n').encode('utf-8'))
     result = {'success': False, 'returncode': 1, 'stderr': sensitive, 'failed_command': sensitive}
     report = install_report.build(result, operation='piconupdater', status_path=path,
-                                  panel_version='18.2.2-r1', image_type='openatv', lang='PL')
-    assert all(value in report for value in ('PiconUpdater', 'OpenATV', '18.2.2-r1', 'Nie udało się pobrać'))
+                                  panel_version='18.2.2-r2', image_type='openatv', lang='PL')
+    assert all(value in report for value in ('PiconUpdater', 'OpenATV', '18.2.2-r2', 'Nie udało się pobrać'))
     assert all(value not in report for value in ('secret', '192.0.2.3', 'token', 'https://', '/tmp/'))
     report = install_report.build({'returncode': sensitive, 'stdout': 'No space left on device: ' + sensitive},
                                   action=sensitive, panel_version=sensitive, lang='EN')

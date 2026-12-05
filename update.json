@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.2-r1",
+  "version": "18.2.2-r2",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "test",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r1_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r2_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/installer.sh",
-  "changelog": "AIO Panel 18.2.2 RC1: animowane intro, statusy w Moje projekty i lokalny raport po błędzie instalacji. Powrót do 18.2.1 w menu aktualizacji.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r1_all.deb"
+  "changelog": "AIO Panel 18.2.2 RC2: poprawione animowane intro, 12 klatek fali sygnału w centrum i zachowany powrót do Stable 18.2.1.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r2_all.deb"
 }

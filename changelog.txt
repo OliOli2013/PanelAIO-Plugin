@@ -1,3 +1,7 @@
+18.2.2-r2 (Test/Beta)
+- Poprawiono intro po teście na tunerze: 12 klatek PNG, animacja fali w centrum, minimalna widoczność ok. 0,85 s.
+- Zachowano powrót z tej wersji do Stable 18.2.1.
+
 18.2.2-r1 (standardowa wersja testowa)
 - Animacja startowa AIO Team bez dodatkowego czasu ładowania.
 - Status, wersje i zgodność w Moje projekty dla NeoRadio, PiconUpdatera i E2 Doctor.

@@ -1,14 +1,14 @@
-# 📺 AIO Panel 18.2.2 RC1 — wersja testowa standardowa
+# 📺 AIO Panel 18.2.2 RC2 — wersja testowa standardowa
 
-- Animowane intro AIO Team podczas rzeczywistego ładowania panelu, bez filmu i dodatkowego czekania.
+- Animowane intro AIO Team: wyraźny puls i fala sygnału w centrum. Na szybkim starcie intro pozostaje widoczne przez ok. 0,85 s; nie pobiera grafiki z internetu.
 - W „Moje projekty” status NeoRadio, PiconUpdatera i E2 Doctor. INFO pokazuje wersje, zgodność i źródło; zielony zachowuje dostęp do podglądu, jeśli jest dostępny.
 - Po nieudanej instalacji można przejrzeć i zapisać lokalny, ograniczony raport. Panel niczego nie wysyła.
-- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r1.
+- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r2.
 
 ### Aktualizacja z pilota i powrót
 
 1. W AIO Panel otwórz **AIO / Aktualizacje → Kanał aktualizacji Stable/Test** i wybierz **Test / Beta**.
-2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r1**. Po potwierdzeniu instalacji uruchom ponownie GUI.
+2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r2**. Po potwierdzeniu instalacji uruchom ponownie GUI.
 3. Aby wrócić, otwórz **AIO / Aktualizacje → Powrót do Stable 18.2.1**. Potwierdź i po zakończeniu ponownie uruchom GUI. Po sprawdzeniu instalacji panel przełączy kanał na Stable.
 
 Poniższa dokumentacja dotyczy oficjalnego wydania 18.2.1, które nadal pozostaje w kanale Stable.

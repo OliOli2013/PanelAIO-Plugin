@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r1
+Wersja 18.2.2-r2
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r1")
+VER = _read_local_version("18.2.2-r2")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -5123,7 +5123,7 @@ class PanelAIO(Screen):
             tools_menu = list(SYSTEM_TOOLS_PL if lang == 'PL' else SYSTEM_TOOLS_EN)
             tools_menu.insert(0, ('Wygląd panelu' if lang == 'PL' else 'Panel appearance', 'CMD:AIO_APPEARANCE'))
             diag_menu = list(DIAGNOSTICS_PL if lang == 'PL' else DIAGNOSTICS_EN)
-            if _read_local_version('') == '18.2.2-r1':
+            if _read_local_version('') == '18.2.2-r2':
                 label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
@@ -5467,9 +5467,9 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r1':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r1.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r1.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.2-r2':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r2.' if pl else
+                                'Rollback is available only from Beta 18.2.2-r2.', MessageBox.TYPE_INFO)
             return
         text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
@@ -5480,7 +5480,7 @@ class PanelAIO(Screen):
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r1'):
+                or _read_local_version('') != '18.2.2-r2'):
             return
         self._self_update_running = True
         title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'

@@ -19,8 +19,6 @@ from threading import Thread
 
 from Components.Label import Label
 from Components.Pixmap import Pixmap
-from enigma import ePoint
-from skin import parseColor
 from Plugins.SystemPlugins.PanelAIO.core import project_status
 try:
     from Components.config import config
@@ -200,17 +198,10 @@ def _modern_skin(theme='ocean'):
     return fit_skin(root, legacy._desktop_size())
 
 
-_INTRO_STEPS = 22
-_INTRO_COLORS = ('#162C3F', '#1A4562', '#1C6A8D', '#1BACDC', '#7DE7FF')
-
-
-def _intro_widgets(left, top, width):
-    return ''.join(
-        '<widget name="light%d" position="%d,%d" size="%d,5" '
-        'backgroundColor="#162C3F" zPosition="2" />' %
-        (i, left + i * width // _INTRO_STEPS, top,
-         (i + 1) * width // _INTRO_STEPS - i * width // _INTRO_STEPS)
-        for i in range(_INTRO_STEPS))
+_INTRO_FRAMES = tuple(_asset('intro/signal_%02d.png' % i) for i in range(12))
+_INTRO_FRAME_DELAY = 0.075
+_INTRO_MIN_VISIBLE = 0.85
+_intro_clock = getattr(time, 'monotonic', time.time)
 
 
 def _loading_skin():
@@ -225,10 +216,10 @@ def _loading_skin():
     <widget name="title" position="92,15" size="470,32" font="Regular;27" foregroundColor="#F2F7FC" transparent="1" />
     <widget name="version" position="562,20" size="136,24" font="Regular;18" halign="right" foregroundColor="#00C2FF" transparent="1" />
     <widget name="stage" position="92,49" size="600,20" font="Regular;16" foregroundColor="#8FA7BE" transparent="1" />
-    <widget name="message" position="34,104" size="652,130" font="Regular;22" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
-    %s
+    <widget name="intro" position="100,93" size="520,132" pixmap="%s" zPosition="2" scale="1" />
+    <widget name="message" position="34,228" size="652,42" font="Regular;19" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
     <widget name="tip" position="42,270" size="636,52" font="Regular;16" halign="center" valign="center" foregroundColor="#8FA7BE" transparent="1" />
-</screen>""" % (logo, _intro_widgets(34, 252, 652))
+</screen>""" % (logo, _INTRO_FRAMES[0])
     return """
 <screen name="AIOModernLoading150" position="center,center" size="900,430" title="AIO Panel" backgroundColor="#07111D">
     <eLabel position="0,0" size="900,430" backgroundColor="#07111D"  zPosition="-10" />
@@ -237,10 +228,10 @@ def _loading_skin():
     <widget name="title" position="118,20" size="560,38" font="Regular;33" foregroundColor="#F2F7FC" transparent="1" />
     <widget name="version" position="690,25" size="180,28" font="Regular;22" halign="right" foregroundColor="#00C2FF" transparent="1" />
     <widget name="stage" position="118,62" size="750,24" font="Regular;20" foregroundColor="#8FA7BE" transparent="1" />
-    <widget name="message" position="46,132" size="808,160" font="Regular;28" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
-    %s
+    <widget name="intro" position="190,122" size="520,132" pixmap="%s" zPosition="2" scale="1" />
+    <widget name="message" position="46,268" size="808,62" font="Regular;25" halign="center" valign="center" foregroundColor="#D8E3ED" transparent="1" />
     <widget name="tip" position="58,344" size="784,62" font="Regular;20" halign="center" valign="center" foregroundColor="#8FA7BE" transparent="1" />
-</screen>""" % (logo, _intro_widgets(46, 322, 808))
+</screen>""" % (logo, _INTRO_FRAMES[0])
 
 
 def _system_language():
@@ -797,19 +788,16 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         self.skin = fit_skin(themed_skin(_loading_skin(), preferences()[0]), legacy._desktop_size())
         self.skinName = ['AIOModernLoading150']
         self['logo'] = Pixmap()
-        rect = ET.fromstring(self.skin).find("widget[@name='logo']")
-        self._intro_logo_position = tuple(int(v) for v in rect.get('position').split(','))
-        self._intro_logo_frame = 0
+        self['intro'] = Pixmap()
         self['title'] = Label('AIO Panel')
         self['version'] = Label('v%s' % legacy.VER)
         self['stage'] = Label('')
         self['tip'] = Label('')
-        for i in range(_INTRO_STEPS):
-            self['light%d' % i] = Label('')
         self._intro_timer = None
-        self._intro_phase = -4
+        self._intro_finish_call = None
+        self._intro_phase = 0
+        self._intro_ready_at = None
         self._intro_running = False
-        self._intro_palette = tuple(parseColor(color) for color in _INTRO_COLORS)
         self.onLayoutFinish.append(self._modern_loading_ready)
         self.onClose.append(self._stop_loading)
 
@@ -824,29 +812,30 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if not self._intro_running or self._panel_opened:
             return
         try:
-            if self._intro_logo_frame <= 6:
-                logo = self['logo'].instance
-                if logo is not None:
-                    x, y = self._intro_logo_position
-                    offset = (6 - self._intro_logo_frame) ** 2 // 2
-                    logo.move(ePoint(x - offset, y))
-                self._intro_logo_frame += 1
-            for i in range(_INTRO_STEPS):
-                widget = self['light%d' % i].instance
-                if widget is not None:
-                    level = max(0, 4 - abs(i - self._intro_phase))
-                    widget.setBackgroundColor(self._intro_palette[level])
+            widget = self['intro'].instance
+            frame = _INTRO_FRAMES[self._intro_phase]
+            if widget is None or not os.path.isfile(frame):
+                raise ValueError('Startup frame not available')
+            widget.setPixmapFromFile(frame)
         except Exception:
-            # Cosmetic animation must never interrupt the receiver startup.
+            # Cosmetic assets must never block access to the panel.
+            self._intro_ready_at = None
             self._stop_intro()
             return
-        self._intro_phase += 1
-        if self._intro_phase >= _INTRO_STEPS + 4:
-            self._intro_phase = -4
-        self._intro_timer = legacy.reactor.callLater(0.055, self._animate_intro)
+        if self._intro_ready_at is None:
+            self._intro_ready_at = _intro_clock()
+        self._intro_phase = (self._intro_phase + 1) % len(_INTRO_FRAMES)
+        self._intro_timer = legacy.reactor.callLater(_INTRO_FRAME_DELAY, self._animate_intro)
+
+    def _cancel_intro_finish(self):
+        timer = self._intro_finish_call
+        self._intro_finish_call = None
+        if timer is not None and timer.active():
+            timer.cancel()
 
     def _stop_loading(self):
         self._stop_intro()
+        self._cancel_intro_finish()
         self._panel_opened = True
         timer = self._loading_timeout_call
         if timer is not None and timer.active():
@@ -888,7 +877,20 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
     def _open_panel_safe(self, fetched_data=None):
         if getattr(self, '_panel_opened', True):
             return
+        # If data loads quickly, give the rendered frames time to be seen.
+        if self._intro_ready_at is not None:
+            remaining = _INTRO_MIN_VISIBLE - (_intro_clock() - self._intro_ready_at)
+            if remaining > 0:
+                if self._intro_finish_call is None or not self._intro_finish_call.active():
+                    self._intro_finish_call = legacy.reactor.callLater(remaining, self._finish_after_intro, fetched_data)
+                return
+        self._finish_after_intro(fetched_data)
+
+    def _finish_after_intro(self, fetched_data):
+        if self._panel_opened:
+            return
         self._panel_opened = True
+        self._cancel_intro_finish()
         self._stop_intro()
         try:
             if self._loading_timeout_call is not None and self._loading_timeout_call.active():
