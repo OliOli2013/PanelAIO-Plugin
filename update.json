@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.1",
+  "version": "18.2.3",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "stable",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.1_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.3_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/installer.sh",
-  "changelog": "Poprawiony podgląd pod INFO. 141 obrazów skórek offline, 36 podglądów wtyczek, przezroczyste picony z trzech archiwów i nowe ikony menu.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.1_all.deb"
+  "changelog": "AIO Panel 18.2.3 Stable: czołówka z postępem, płynne przejście do menu, szybsze sprawdzanie list, rozszerzone INFO, OSCam Master Zeroconf i numery wersji Softcam, status projektów oraz raport instalacji.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.3_all.deb"
 }

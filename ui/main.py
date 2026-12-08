@@ -3,12 +3,13 @@ from __future__ import absolute_import, print_function
 
 """Public entry point for the modern AIO Panel interface."""
 
-from Plugins.SystemPlugins.PanelAIO.ui.modern import ModernLoadingScreen, ModernPanelAIO
+from Plugins.SystemPlugins.PanelAIO.ui.startup import ModernLoadingScreen
 
 
 def open_main(session, lang=None, **kwargs):
     def loaded(data=None):
         if isinstance(data, dict):
+            from Plugins.SystemPlugins.PanelAIO.ui.modern import ModernPanelAIO
             session.open(ModernPanelAIO, data)
     return session.openWithCallback(loaded, ModernLoadingScreen)
 

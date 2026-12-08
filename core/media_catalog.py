@@ -42,7 +42,7 @@ COMMANDS = {
     'INSTALL_BMX_SAFE': 'bmx', 'INSTALL_JEDI_GITHUB': 'jedi', 'INSTALL_E2KODI': 'e2kodi',
     'INSTALL_ESTALKER_SAFE': 'estalker', 'INSTALL_CHOCHO_GITHUB': 'chocho',
     'INSTALL_S4AUPDATER': 's4aupdater', 'INSTALL_FURY_SKIN': 'furybiss',
-    'INSTALL_NCAM_FEED': 'ncam', 'INSTALL_LEVI45_OSCAM': 'oscam', 'INSTALL_BEST_OSCAM': 'oscam',
+    'INSTALL_NCAM_FEED': 'ncam', 'INSTALL_OSCAM_MASTER_ZEROCONF': 'oscam', 'INSTALL_LEVI45_OSCAM': 'oscam', 'INSTALL_BEST_OSCAM': 'oscam',
 }
 REPOS = {'simpleiptv_epg':'simpleiptvepg', 'neoradio':'neoradio', 'ppchannelsync-plugin':'ppchannelsync',
          'e2-doctor-plugin':'e2doctor', 'opencamview-plugin':'opencamview', 'ajpanel':'ajpanel',
