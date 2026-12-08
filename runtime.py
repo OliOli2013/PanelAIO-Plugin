@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r6
+Wersja 18.2.2-r7
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r6")
+VER = _read_local_version("18.2.2-r7")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -2076,7 +2076,8 @@ SOFTCAM_AND_PLUGINS_PL = [
     ("📥 Softcam - Instalator", "CMD:INSTALL_SOFTCAM_SCRIPT"),
     ("📥 OSCam-Emu - Instalator i aktywacja", "CMD:INSTALL_BEST_OSCAM"),
     ("📥 Oscam Levi45", "CMD:INSTALL_LEVI45_OSCAM"),
-    ("📥 NCam (Feed - najnowszy)", "CMD:INSTALL_NCAM_FEED"),
+    ("📥 OSCam Master Zeroconf", "CMD:INSTALL_OSCAM_MASTER_ZEROCONF"),
+    ("📥 NCam (feed)", "CMD:INSTALL_NCAM_FEED"),
     (r"\c00FFD200--- Wtyczki Online ---\c00ffffff", "SEPARATOR"),
     ("📺 XStreamity - Instalator", "opkg:enigma2-plugin-extensions-xstreamity"),
     ("📺 IPTV Dream - Instalator", "CMD:INSTALL_IPTV_DREAM"),
@@ -2129,7 +2130,8 @@ SOFTCAM_AND_PLUGINS_EN = [
     ("📥 Softcam - Installer", "CMD:INSTALL_SOFTCAM_SCRIPT"),
     ("📥 OSCam-Emu - Install and activate", "CMD:INSTALL_BEST_OSCAM"),
     ("📥 Oscam Levi45", "CMD:INSTALL_LEVI45_OSCAM"),
-    ("📥 NCam (Feed - latest)", "CMD:INSTALL_NCAM_FEED"),
+    ("📥 OSCam Master Zeroconf", "CMD:INSTALL_OSCAM_MASTER_ZEROCONF"),
+    ("📥 NCam (feed)", "CMD:INSTALL_NCAM_FEED"),
     (r"\c00FFD200--- Online Plugins ---\c00ffffff", "SEPARATOR"),
     ("📺 XStreamity - Installer", "opkg:enigma2-plugin-extensions-xstreamity"),
     ("📺 IPTV Dream - Installer", "CMD:INSTALL_IPTV_DREAM"),
@@ -3230,6 +3232,7 @@ class AIOLoadingScreen(Screen):
         thread.start()
 
     def _background_data_loader(self):
+        from Plugins.SystemPlugins.PanelAIO.core.softcam_feed import feed_candidates
         repo_lists, s4a_lists_full, best_oscam_version, local_oscam_version, levi45_version = [], [], 'N/A', 'Online', 'Online'
         try: repo_lists = _get_lists_from_repo_sync()
         except Exception as exc: print('[AIO Panel] repo list load:', exc)
@@ -3251,7 +3254,11 @@ class AIOLoadingScreen(Screen):
         except Exception as exc: print('[AIO Panel] local OSCam version:', exc)
         try: levi45_version = _get_levi45_available_version_sync()
         except Exception as exc: print('[AIO Panel] Levi45 GitHub version:', exc)
-        self.fetched_data_cache = {'repo_lists': repo_lists, 's4a_lists_full': s4a_lists_full, 'best_oscam_version': best_oscam_version, 'local_oscam_version': local_oscam_version, 'levi45_version': levi45_version, 'available_skins': available_skins}
+        try: cams = feed_candidates()
+        except Exception as exc:
+            print('[AIO Panel] receiver feed:', exc)
+            cams = {}
+        self.fetched_data_cache = {'repo_lists': repo_lists, 's4a_lists_full': s4a_lists_full, 'best_oscam_version': best_oscam_version, 'local_oscam_version': local_oscam_version, 'levi45_version': levi45_version, 'available_skins': available_skins, 'softcam_feed': cams}
         reactor.callFromThread(self._on_data_loaded)
 
     def _open_panel_safe(self, fetched_data=None):
@@ -5054,6 +5061,13 @@ class PanelAIO(Screen):
 
     def _refresh_optional_data(self):
         from Plugins.SystemPlugins.PanelAIO.core.feed_inventory import skin_packages
+        from Plugins.SystemPlugins.PanelAIO.core.softcam_feed import feed_candidates
+        try:
+            cams = feed_candidates()
+        except Exception as error:
+            print('[AIO Panel] receiver feed:', error)
+            cams = {}
+        reactor.callFromThread(self._apply_optional_refresh, {'softcam_feed': cams})
         data = {}
         for key, loader in (('available_skins', skin_packages),
                             ('best_oscam_version', _get_best_oscam_version_info_sync),
@@ -5279,7 +5293,7 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.2-r6':
+            if _read_local_version('') == '18.2.2-r7':
                 label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
@@ -5326,6 +5340,17 @@ class PanelAIO(Screen):
                     feed_ver = best_oscam_version or 'Auto'
                     label = ('📥 OSCam-Emu (feed tunera) — %s' if lang == 'PL' else '📥 OSCam-Emu (receiver feed) — %s')
                     softcam_menu[i] = (label % feed_ver, action)
+                elif action in ("CMD:INSTALL_OSCAM_MASTER_ZEROCONF", "CMD:INSTALL_NCAM_FEED"):
+                    kind, title = self._softcam_feed_entry(action)
+                    feeds = self.fetched_data_cache.get('softcam_feed')
+                    candidate = (feeds or {}).get(kind)
+                    if candidate:
+                        status = ensure_unicode(candidate.get('display_version') or '')
+                    elif feeds is None:
+                        status = u'Sprawdzam feed…' if lang == 'PL' else u'Checking feed…'
+                    else:
+                        status = u'Brak w indeksie feedu' if lang == 'PL' else u'Not in feed index'
+                    softcam_menu[i] = (u'📥 %s — %s' % (title, status), action)
                 elif action == "CMD:INSTALL_LEVI45_OSCAM":
                     source_ver = levi45_version or 'Online'
                     label = ('📥 OSCam Levi45 (GitHub) — %s' if lang == 'PL' else '📥 OSCam Levi45 (GitHub) — %s')
@@ -5623,9 +5648,9 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r6':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r6.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r6.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.2-r7':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r7.' if pl else
+                                'Rollback is available only from Beta 18.2.2-r7.', MessageBox.TYPE_INFO)
             return
         text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
@@ -5636,7 +5661,7 @@ class PanelAIO(Screen):
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r6'):
+                or _read_local_version('') != '18.2.2-r7'):
             return
         self._self_update_running = True
         title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
@@ -6566,7 +6591,8 @@ class PanelAIO(Screen):
             elif key == 'INSTALL_BEST_OSCAM': self.install_best_oscam()
             elif key == 'INSTALL_LEVI45_OSCAM': self.install_levi45_oscam()
             elif key == 'INSTALL_SOFTCAM_SCRIPT': self.install_softcam_script()
-            elif key == 'INSTALL_NCAM_FEED': self.install_ncam_feed()
+            elif key == 'INSTALL_OSCAM_MASTER_ZEROCONF': self._install_receiver_softcam(action)
+            elif key == 'INSTALL_NCAM_FEED': self._install_receiver_softcam(action)
             elif key == 'INSTALL_E2IPLAYER':
                 # Dedicated direct command restored from the tested 14.0.1 fix.
                 # Do not route E2iPlayer through the generic remote-script validator.
@@ -7710,10 +7736,33 @@ class PanelAIO(Screen):
         raw = "wget -q https://raw.githubusercontent.com/levi-45/Levi45Emulator/main/installer.sh -O - | /bin/sh"
         self._run_safe_legacy_action(title, raw)
 
-    def install_ncam_feed(self):
-        title = "NCam (Feed - najnowszy)" if self.lang == 'PL' else "NCam (Feed - latest)"
-        cmd = "opkg update && (opkg install --force-reinstall ncam || opkg install --force-reinstall softcam-ncam || opkg install --force-reinstall enigma2-plugin-softcams-ncam || opkg install --force-reinstall enigma2-plugin-softcams-ncam-emu)"
-        self._open_console_install_action(title, [cmd])
+    def _softcam_feed_entry(self, action):
+        if action == 'CMD:INSTALL_OSCAM_MASTER_ZEROCONF':
+            return 'oscam_master_zeroconf', u'OSCam Master Zeroconf'
+        return 'ncam', u'NCam (feed)'
+
+    def _install_receiver_softcam(self, action):
+        kind, label = self._softcam_feed_entry(action)
+        feeds = self.fetched_data_cache.get('softcam_feed')
+        candidate = (feeds or {}).get(kind) or {}
+        package = candidate.get('package', '')
+        version = candidate.get('version', '')
+        manager = candidate.get('manager')
+        from Plugins.SystemPlugins.PanelAIO.core.softcam_feed import PACKAGES, valid_version
+        if (package not in dict(PACKAGES).get(kind, ()) or not valid_version(version)
+                or manager not in ('opkg', 'apt')):
+            if self.lang == 'PL':
+                text = (u'Trwa sprawdzanie feedu tunera. Spróbuj za chwilę.' if feeds is None else
+                        u'Brak potwierdzonego pakietu w indeksie feedu tunera. Odśwież feed i otwórz Panel ponownie.')
+            else:
+                text = (u'Checking the receiver feed. Try again shortly.' if feeds is None else
+                        u'No verified package in the receiver feed index. Refresh the feed and reopen the Panel.')
+            show_message_compat(self.sess, ensure_str(text), MessageBox.TYPE_INFO, timeout=9)
+            return
+        command = 'opkg install ' if manager == 'opkg' else 'apt-get -y install '
+        command += _safe_shell_arg('%s=%s' % (package, version))
+        title = u'%s — %s' % (label, ensure_unicode(candidate.get('display_version') or version))
+        self._open_console_install_action(ensure_str(title), [command])
     def install_iptv_dream_simplified(self):
         # Dedicated compatibility installer: some Enigma2 images have incomplete CA bundles.
         # Keep the requested --no-check-certificate behaviour, but download to /tmp first.

@@ -1,12 +1,12 @@
 Package: enigma2-plugin-extensions-panelaio
-Version: 18.2.2-r6
+Version: 18.2.2-r7
 Section: systemplugins
 Priority: optional
 Architecture: all
 Maintainer: Paweł Pawełek <aio-iptv@wp.pl>
 Depends: enigma2
 Provides: enigma2-plugin-systemplugins-panelaio
-Description: AIO Panel 18.2.2-r6 standard test Enigma2 toolbox
+Description: AIO Panel 18.2.2-r7 standard test Enigma2 toolbox
  Offline skin gallery, transparent satellite picons and plugin previews.
  Nine dashboard themes and high-colour menu icons.
  Automatic default channel list in the setup wizard with a restorable backup.

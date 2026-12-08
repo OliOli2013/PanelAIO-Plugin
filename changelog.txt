@@ -1,3 +1,7 @@
+18.2.2-r7 (Test/Beta)
+- Softcam / OSCam: dodano OSCam Master Zeroconf z feedu tunera i numery wersji dla niego oraz NCam.
+- Stable i listy kanałów bez zmian.
+
 18.2.2-r6 (Test/Beta)
 - Katalog wyświetla tylko zweryfikowane archiwa; brak pozycji z krzyżykiem, błędem źródła albo trwającą kontrolą.
 - Szybki start, kolejność list i karty INFO pozostają bez zmian.
