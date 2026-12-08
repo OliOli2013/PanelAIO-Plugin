@@ -1,3 +1,7 @@
+18.2.2-r4 (Test/Beta)
+- Listy kanałów: sortowanie według daty wydania z katalogu, bez dat wyciąganych z nazw ZIP.
+- Bez zmian w Stable, HD Satelit i zawartości list.
+
 18.2.2-r3 (Test/Beta)
 - Pełnoekranowa czołówka na wzór IPTV Dream. Lokalne logo AIO Panel, animowany pasek, OK pomija, EXIT zamyka, przełącznik w menu.
 - Zachowano powrót do Stable 18.2.1.

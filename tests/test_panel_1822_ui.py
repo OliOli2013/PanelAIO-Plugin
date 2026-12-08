@@ -118,6 +118,16 @@ def main():
     assert runtime._self_update_version_key('18.2.2') < runtime._self_update_version_key('18.2.2-r1')
     assert runtime._self_update_version_key('18.2.2-r1') < runtime._self_update_version_key('18.2.2-r2')
     assert runtime._self_update_version_key('18.2.2-r2') < runtime._self_update_version_key('18.2.2-r3')
+    assert runtime._self_update_version_key('18.2.2-r3') < runtime._self_update_version_key('18.2.2-r4')
+    koncior = ('Koncior 13Eipv - 2026-12-07',
+               's4archive:http://example.test/Koncior.13.12.2026.zip')
+    astra = ('AIO Team Astra (2026-12-08)', 'archive:https://example.test/astra.zip')
+    multi = ('AIO Team Multi (2026-12-08)', 'archive:https://example.test/multi.zip')
+    undated = ('Undated', 'archive:https://example.test/2026-12-29.zip')
+    assert runtime._extract_channel_date_key(*koncior) == 20261207
+    assert runtime._extract_channel_date_key(*undated) == 0
+    assert runtime._sort_channel_lists_v12([koncior, astra, multi, undated]) == [astra, multi, koncior, undated]
+
     print('OK: full-screen title, background load gate, 30 timer ticks, skip, exit, disable, fallback and project INFO')
 
 
