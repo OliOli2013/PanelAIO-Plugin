@@ -25,4 +25,4 @@ Do ręcznej instalacji wybierz pakiet odpowiedni dla systemu tunera:
 
 Powrót: **AIO / Aktualizacje → Powrót do Stable 18.2.1**, potwierdź i po zakończeniu uruchom ponownie GUI.
 
-[Historia zmian](changelog.txt) · [Sumy SHA-256](SHA256SUMS.txt) · [Pochodzenie zdjęć](assets/previews/gallery-credits.txt) · [Licencja ikon](assets/icons/LICENSE-Fluent.txt) · [Zgłoszenia](https://github.com/OliOli2013/PanelAIO-Plugin/issues)
+[Zmiany 18.2.3](changelog.txt) · [Historia wydań](docs/changelog-history.txt) · [Sumy SHA-256](SHA256SUMS.txt) · [Pochodzenie zdjęć](assets/previews/gallery-credits.txt) · [Licencja ikon](assets/icons/LICENSE-Fluent.txt) · [Zgłoszenia](https://github.com/OliOli2013/PanelAIO-Plugin/issues)
