@@ -136,6 +136,151 @@ def test_intro(runtime, modern, main):
         Geometry.dims = (1280, 720)
 
 
+def test_seamless_handoff(runtime, modern, main):
+    """Model the Enigma2 modal stack and application of a slow menu skin."""
+    from Plugins.SystemPlugins.PanelAIO.ui import startup
+    from test_dashboard import Timer
+    scheduled = []
+    original_timer = runtime.reactor.callLater
+    original_seed = runtime.channel_startup_seed
+    original_deps = startup.ModernLoadingScreen._deps_present
+    setting = startup.startup_intro_setting()
+
+    class StackSession(Session):
+        def __init__(self):
+            self.visits = []
+            self.current_dialog = None
+            self.in_exec = True
+            self.abort_construction = False
+
+        def intro(self):
+            main.open_main(self)
+            intro = self.activate_last_dialog()
+            self.current_dialog = intro
+            intro.visible = True
+            self.visits.append('intro')
+            intro.hide = lambda: setattr(intro, 'visible', False)
+            intro.show = lambda: setattr(intro, 'visible', True)
+
+            def close(*values):
+                intro.result = values
+                self.current_dialog = None
+                self.visits.append('TV')
+                self.callback(*values)
+
+            intro.close = close
+            intro.start_loading_process()
+            return intro
+
+        def instantiateDialog(self, cls, data):
+            assert cls is modern.ModernPanelAIO
+            assert self.current_dialog.visible
+            self.visits.append('construct/apply skin under intro')
+            if self.abort_construction:
+                raise RuntimeError('test skin creation failure')
+            panel = cls(self, data)
+            for cb in panel.onLayoutFinish:
+                cb()
+                assert self.current_dialog.visible
+            return panel
+
+        def execDialog(self, dialog):
+            assert not self.current_dialog.visible
+            self.parent = self.current_dialog
+            self.current_dialog = dialog
+            dialog.isTmp = False
+            dialog.callback = None
+            dialog.execBegin()
+            self.visits.append('menu')
+
+        def finish(self):
+            panel = self.current_dialog
+            assert panel.isTmp and panel.callback is not None
+            for cb in panel.onClose:
+                cb()
+            self.current_dialog = self.parent
+            assert not self.current_dialog.visible
+            panel.callback()
+
+        def open(self, *args, **kwargs):
+            raise AssertionError('close-then-open would show TV first')
+
+    def fake_call_later(delay, fn, *args):
+        timer = Timer()
+        if delay == 0:
+            scheduled.append((timer, fn, args))
+        return timer
+
+    def next_gui_event():
+        timer, fn, args = scheduled.pop(0)
+        if timer.active():
+            timer.cancel()
+            fn(*args)
+
+    try:
+        runtime.reactor.callLater = fake_call_later
+        runtime.channel_startup_seed = lambda: {
+            'repo_lists': [], 's4a_lists_full': [], 'channel_status': {},
+            'channel_loading': True, 'channel_refresh_pending': True}
+        startup.ModernLoadingScreen._deps_present = lambda self: True
+        setting.value = True
+        original_start = runtime.ChannelCatalogueRefresh.start
+        runtime.ChannelCatalogueRefresh.start = lambda self: self.data.pop('channel_refresh_pending')
+        try:
+            session = StackSession()
+            intro = session.intro()
+            intro['intro_actions'].actions['ok']()
+            assert intro.visible and session.visits == ['intro']
+            assert 'Otwieranie' in intro['phase'].getText()
+            # Simulate another modal (for example a dependency prompt) briefly
+            # covering the intro before the deferred GUI callback.
+            session.current_dialog = object()
+            next_gui_event()
+            assert session.visits == ['intro'] and not scheduled
+            session.current_dialog = intro
+            for cb in intro.onExecBegin:
+                cb()
+            next_gui_event()
+            assert session.visits == ['intro', 'construct/apply skin under intro', 'menu']
+            session.finish()
+            assert session.visits[-2:] == ['menu', 'TV']
+
+            session = StackSession()
+            intro = session.intro()
+            row = ('AIO Team ready', 'archive:https://example.test/ready.zip')
+            intro._job._apply_provider_refresh('repo_lists', [row], {row[1]: 'available'}, True)
+            for _ in range(startup._TICKS):
+                intro._tick()
+            assert intro.visible and session.visits == ['intro']
+            next_gui_event()
+            assert session.current_dialog._current_item()[1] == row[1]
+            assert session.visits == ['intro', 'construct/apply skin under intro', 'menu']
+            session.finish()
+
+            session = StackSession()
+            intro = session.intro()
+            intro['intro_actions'].actions['ok']()
+            intro['intro_actions'].actions['cancel']()
+            next_gui_event()
+            assert session.visits == ['intro', 'TV']
+
+            session = StackSession()
+            session.abort_construction = True
+            intro = session.intro()
+            intro['intro_actions'].actions['ok']()
+            next_gui_event()
+            assert intro.visible and 'Nie można' in intro['phase'].getText()
+            intro['intro_actions'].actions['cancel']()
+            assert session.visits[-1] == 'TV'
+        finally:
+            runtime.ChannelCatalogueRefresh.start = original_start
+    finally:
+        runtime.reactor.callLater = original_timer
+        runtime.channel_startup_seed = original_seed
+        startup.ModernLoadingScreen._deps_present = original_deps
+        setting.value = True
+
+
 def test_card(runtime, modern):
     from Plugins.SystemPlugins.PanelAIO.data.owned_projects import PROJECTS
     session = Session()
@@ -305,6 +450,7 @@ def main():
     from Plugins.SystemPlugins.PanelAIO import runtime
     from Plugins.SystemPlugins.PanelAIO.ui import modern, main as panel_entry
     test_intro(runtime, modern, panel_entry)
+    test_seamless_handoff(runtime, modern, panel_entry)
     test_card(runtime, modern)
     test_catalogue_refresh(runtime, modern)
     assert runtime._self_update_version_key('18.2.1') < runtime._self_update_version_key('18.2.2~rc1')
@@ -316,6 +462,7 @@ def main():
     assert runtime._self_update_version_key('18.2.2-r5') < runtime._self_update_version_key('18.2.2-r6')
     assert runtime._self_update_version_key('18.2.2-r7') < runtime._self_update_version_key('18.2.2-r8')
     assert runtime._self_update_version_key('18.2.2-r8') < runtime._self_update_version_key('18.2.2-r9')
+    assert runtime._self_update_version_key('18.2.2-r9') < runtime._self_update_version_key('18.2.2-r10')
     koncior = ('Koncior 13Eipv - 2026-12-07',
                's4archive:http://example.test/Koncior.13.12.2026.zip')
     astra = ('AIO Team Astra (2026-12-08)', 'archive:https://example.test/astra.zip')

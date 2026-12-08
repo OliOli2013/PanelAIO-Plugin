@@ -1,2 +1,2 @@
-0b8da246144a1daabdbb5b1e36a87963ee59f40304dd8d00581e11c994baa76f  release/enigma2-plugin-extensions-panelaio_18.2.2-r9_all.ipk
-81e9fff17321a0bb935210167a83904f33c72b4e5b9242f522c5dc0070cc1ee4  release/enigma2-plugin-extensions-panelaio_18.2.2-r9_all.deb
+71c0de3a93d2adda2612de588862a48aabc3945e789bafd2aa3c06fe1b5b72e3  release/enigma2-plugin-extensions-panelaio_18.2.2-r10_all.ipk
+05a4c9d8d988bf7de70b7dd8363a1468d8e4767961ae98574340b40c4d8cd792  release/enigma2-plugin-extensions-panelaio_18.2.2-r10_all.deb

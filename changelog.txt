@@ -1,3 +1,8 @@
+18.2.2-r10 (Test/Beta)
+- Czołówka pozostaje widoczna podczas tworzenia menu i stosowania skórki; gotowy Panel przejmuje ekran w tej samej sesji.
+- Sprawdzanie list, limit oczekiwania, OK i EXIT pozostają bez zmian.
+- Stable i HD Satelit bez zmian.
+
 18.2.2-r9 (Test/Beta)
 - Weryfikacja list zaczyna się już podczas czołówki; pierwsza poprawna lista kończy czekanie po animacji.
 - Pasek i opis pokazują postęp oraz maksymalny czas do otwarcia. Po 8 s sprawdzanie trwa w tle.

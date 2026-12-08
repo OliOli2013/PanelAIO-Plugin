@@ -1,18 +1,19 @@
-# 📺 AIO Panel 18.2.2 RC9 — wersja testowa standardowa
+# 📺 AIO Panel 18.2.2 RC10 — wersja testowa standardowa
 
 - Softcam / OSCam pokazuje wersje OSCam Master Zeroconf i NCam z indeksu feedu tunera.
+- Menu jest przygotowywane pod widoczną czołówką, bez chwilowego powrotu do obrazu TV.
 - Katalog jest sprawdzany już w trakcie czołówki. Pierwsza zweryfikowana lista kończy czekanie po animacji, a pozostałe pojawiają się w tle. Najnowsze listy są sprawdzane pierwsze. Każda lista pojawia się po udanej weryfikacji, bez czekania na inne archiwa. Jeśli serwer potwierdzi, że sprawdzony plik się nie zmienił, Panel nie pobiera go ponownie.
 - INFO przy liście pokazuje pełną nazwę, datę wydania i krótką informację o zmianach AIO Team, jeśli jest dostępna.
 - Listy kanałów są sortowane według daty wydania z katalogu, nie według nazwy pliku ZIP.
 - Pełnoekranowa czołówka AIO Panel / AIO Hub Enigma 2 na wzór IPTV Dream. Animacja trwa ok. 2,4 s, a przy wolnym źródle czołówka może zostać na ekranie do 8 s od rozpoczęcia sprawdzania. Pasek pokazuje postęp, tekst podaje maksymalny czas czekania. OK pomija, EXIT wychodzi. Wyłącznik: AIO / Aktualizacje → Czołówka startowa.
 - W „Moje projekty” status NeoRadio, PiconUpdatera i E2 Doctor. INFO pokazuje wersje, zgodność i źródło; zielony zachowuje dostęp do podglądu, jeśli jest dostępny.
 - Po nieudanej instalacji można przejrzeć i zapisać lokalny, ograniczony raport. Panel niczego nie wysyła.
-- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r9.
+- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r10.
 
 ### Aktualizacja z pilota i powrót
 
 1. W AIO Panel otwórz **AIO / Aktualizacje → Kanał aktualizacji Stable/Test** i wybierz **Test / Beta**.
-2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r9**. Po potwierdzeniu instalacji uruchom ponownie GUI.
+2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r10**. Po potwierdzeniu instalacji uruchom ponownie GUI.
 3. Aby wrócić, otwórz **AIO / Aktualizacje → Powrót do Stable 18.2.1**. Potwierdź i po zakończeniu ponownie uruchom GUI. Po sprawdzeniu instalacji panel przełączy kanał na Stable.
 
 Poniższa dokumentacja dotyczy oficjalnego wydania 18.2.1, które nadal pozostaje w kanale Stable.

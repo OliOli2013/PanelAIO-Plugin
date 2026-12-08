@@ -85,6 +85,9 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         self._wait_started = None
         self._job = None
         self._phase = None
+        self._handoff_data = None
+        self._handoff_call = None
+        self.onExecBegin.append(self._schedule_panel_handoff)
         self._progress = 0
         self._pl = legacy._operation_language(session) == 'PL'
         size = legacy._desktop_size()
@@ -209,6 +212,11 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         self._panel_opened = True
         self._intro_active = False
         self._stop_timer()
+        pending = self._handoff_call
+        if pending is not None and pending.active():
+            pending.cancel()
+        self._handoff_call = None
+        self._handoff_data = None
         if self._job is not None:
             self._job.listener = None
             self._job = None
@@ -244,7 +252,72 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if self._intro_active:
             self._ready_data = data
             return
+        if self._handoff_data is not None:
+            return
         if self._job is not None:
             data['_startup_catalogue'] = self._job
+        if not (callable(getattr(self.session, 'instantiateDialog', None))
+                and callable(getattr(self.session, 'execDialog', None))):
+            # Keep compatibility with hosts which lack prepared dialogs.
+            self._cleanup()
+            self.close(data)
+            return
+        if 'phase' in self:
+            self['phase'].setText(legacy.ensure_str(
+                'Otwieranie menu AIO…' if self._pl else 'Opening the AIO menu…'))
+        self._handoff_data = data
+        self._schedule_panel_handoff()
+
+    def _schedule_panel_handoff(self):
+        if not self._panel_opened and self._handoff_data is not None and self._handoff_call is None:
+            # onShown may still be inside Session.execBegin; switch screens only
+            # after that event has completed.
+            self._handoff_call = legacy.reactor.callLater(0, self._show_prepared_panel)
+
+    def _show_prepared_panel(self):
+        self._handoff_call = None
+        if self._panel_opened or self._handoff_data is None:
+            return
+        session = self.session
+        if getattr(session, 'current_dialog', self) is not self or not getattr(session, 'in_exec', True):
+            # A modal message is still open; onExecBegin will schedule a retry.
+            return
+        data = self._handoff_data
+        job = self._job
         self._cleanup()
-        self.close(data)
+        panel = None
+        try:
+            from Plugins.SystemPlugins.PanelAIO.ui.modern import ModernPanelAIO
+            # Build the whole menu and apply its skin while the intro is still
+            # the visible modal screen. Session.open would hide it first.
+            panel = session.instantiateDialog(ModernPanelAIO, data)
+            if panel is None:
+                raise RuntimeError('AIO Panel dialog could not be prepared')
+            # After construction, hide and show in the same GUI callback.
+            # The hidden parent is not redrawn when the user exits the menu.
+            self.hide()
+            session.execDialog(panel)
+            # Restore the normal ownership/return callback of openWithCallback.
+            panel.isTmp = True
+            panel.callback = self._menu_closed
+        except Exception as error:
+            print('[AIO Panel] startup transition:', error)
+            if getattr(session, 'current_dialog', self) is not self:
+                raise
+            if job is not None:
+                job.listener = None
+            if panel is not None and callable(getattr(session, 'deleteDialog', None)):
+                session.deleteDialog(panel)
+            self._panel_opened = False
+            if 'phase' in self:
+                self['phase'].setText(legacy.ensure_str(
+                    'Nie można otworzyć AIO Panel. EXIT: zamknij.' if self._pl else
+                    'Could not open AIO Panel. EXIT: close.'))
+            else:
+                self['message'].setText(legacy.ensure_str(
+                    'Nie można otworzyć AIO Panel. EXIT: zamknij.' if self._pl else
+                    'Could not open AIO Panel. EXIT: close.'))
+            self.show()
+
+    def _menu_closed(self, *unused):
+        self.close(None)
