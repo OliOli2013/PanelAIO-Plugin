@@ -1,3 +1,8 @@
+18.2.2-r8 (Test/Beta)
+- Sprawdzone listy pojawiają się od razu; weryfikacja zaczyna się od najnowszych wydań w każdym źródle.
+- Ponowna kontrola może pominąć pobranie ZIP tylko po potwierdzeniu przez serwer, że sprawdzony plik się nie zmienił.
+- Bez zmian w Stable, HD Satelit, Softcam i zawartości list.
+
 18.2.2-r7 (Test/Beta)
 - Softcam / OSCam: dodano OSCam Master Zeroconf z feedu tunera i numery wersji dla niego oraz NCam.
 - Stable i listy kanałów bez zmian.

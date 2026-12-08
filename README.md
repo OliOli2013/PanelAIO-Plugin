@@ -1,18 +1,18 @@
-# 📺 AIO Panel 18.2.2 RC7 — wersja testowa standardowa
+# 📺 AIO Panel 18.2.2 RC8 — wersja testowa standardowa
 
 - Softcam / OSCam pokazuje wersje OSCam Master Zeroconf i NCam z indeksu feedu tunera.
-- Menu otwiera się po czołówce, a katalog odświeża się w tle. Listy pojawiają się w menu dopiero po poprawnej weryfikacji.
+- Menu otwiera się po czołówce, a katalog odświeża się w tle. Najnowsze listy są sprawdzane pierwsze. Każda lista pojawia się po udanej weryfikacji, bez czekania na inne archiwa. Jeśli serwer potwierdzi, że sprawdzony plik się nie zmienił, Panel nie pobiera go ponownie.
 - INFO przy liście pokazuje pełną nazwę, datę wydania i krótką informację o zmianach AIO Team, jeśli jest dostępna.
 - Listy kanałów są sortowane według daty wydania z katalogu, nie według nazwy pliku ZIP.
 - Pełnoekranowa czołówka AIO Panel / AIO Hub Enigma 2 na wzór IPTV Dream. Trwa ok. 2,4 s, gdy panel ładuje się w tle. OK pomija, EXIT wychodzi. Wyłącznik: AIO / Aktualizacje → Czołówka startowa.
 - W „Moje projekty” status NeoRadio, PiconUpdatera i E2 Doctor. INFO pokazuje wersje, zgodność i źródło; zielony zachowuje dostęp do podglądu, jeśli jest dostępny.
 - Po nieudanej instalacji można przejrzeć i zapisać lokalny, ograniczony raport. Panel niczego nie wysyła.
-- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r7.
+- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r8.
 
 ### Aktualizacja z pilota i powrót
 
 1. W AIO Panel otwórz **AIO / Aktualizacje → Kanał aktualizacji Stable/Test** i wybierz **Test / Beta**.
-2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r7**. Po potwierdzeniu instalacji uruchom ponownie GUI.
+2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r8**. Po potwierdzeniu instalacji uruchom ponownie GUI.
 3. Aby wrócić, otwórz **AIO / Aktualizacje → Powrót do Stable 18.2.1**. Potwierdź i po zakończeniu ponownie uruchom GUI. Po sprawdzeniu instalacji panel przełączy kanał na Stable.
 
 Poniższa dokumentacja dotyczy oficjalnego wydania 18.2.1, które nadal pozostaje w kanale Stable.

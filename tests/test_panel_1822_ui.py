@@ -187,6 +187,55 @@ def test_catalogue_refresh(runtime, modern):
         empty_panel._apply_provider_refresh('repo_lists', [], {}, True)
         empty_panel._apply_provider_refresh('s4a_lists_full', [], {}, True)
         assert 'Brak zweryfikowanych list' in empty_panel._current_item()[0]
+        # Real workers, deterministic slow peer. A valid row must become
+        # selectable before that peer responds; no unverified row may surface.
+        import threading
+        from time import time
+        runtime.Thread = threading.Thread
+        queued = []
+        runtime.reactor.callFromThread = lambda fn, *args: queued.append((fn, args))
+        slow_started, slow_release, finished = (threading.Event() for i in range(3))
+
+        def controlled(url, timeout, deadline):
+            if url.endswith('slow.zip'):
+                slow_started.set()
+                slow_release.wait(5)
+                raise IOError('offline')
+            return True
+
+        runtime._get_lists_from_repo_sync = lambda cache_only=False: [newest, cached]
+        list_health.probe = controlled
+        progressive = modern.ModernPanelAIO(Session(), runtime.channel_startup_seed())
+        progressive._catalogue_pending = set(('repo_lists', 's4a_lists_full'))
+
+        def run_provider():
+            try:
+                progressive._refresh_provider('repo_lists', runtime._get_lists_from_repo_sync, [])
+            finally:
+                finished.set()
+
+        thread = threading.Thread(target=run_provider)
+        thread.daemon = True
+        thread.start()
+        try:
+            assert slow_started.wait(3)
+            deadline = time() + 3
+            while len(queued) < 2 and time() < deadline:
+                finished.wait(.01)
+            assert len(queued) >= 2 and not finished.is_set()
+            for fn, args in queued[:2]:
+                fn(*args)
+            assert progressive._current_item()[1] == newest[1]
+            assert progressive.fetched_data_cache['channel_status'][cached[1]] == 'checking'
+            assert progressive.fetched_data_cache['channel_loading']
+            assert cached[1] not in [a for _, rows in progressive.tabs for _, a in rows]
+        finally:
+            slow_release.set()
+            thread.join(6)
+        assert finished.is_set()
+        for fn, args in queued[2:]:
+            fn(*args)
+        assert progressive.fetched_data_cache['channel_status'][cached[1]] == 'unavailable'
     finally:
         (runtime.Thread, runtime.reactor.callFromThread, runtime._get_lists_from_repo_sync,
          runtime._get_s4aupdater_lists_dynamic_sync, list_health.probe, runtime.install_archive) = old
@@ -206,6 +255,7 @@ def main():
     assert runtime._self_update_version_key('18.2.2-r2') < runtime._self_update_version_key('18.2.2-r3')
     assert runtime._self_update_version_key('18.2.2-r3') < runtime._self_update_version_key('18.2.2-r4')
     assert runtime._self_update_version_key('18.2.2-r5') < runtime._self_update_version_key('18.2.2-r6')
+    assert runtime._self_update_version_key('18.2.2-r7') < runtime._self_update_version_key('18.2.2-r8')
     koncior = ('Koncior 13Eipv - 2026-12-07',
                's4archive:http://example.test/Koncior.13.12.2026.zip')
     astra = ('AIO Team Astra (2026-12-08)', 'archive:https://example.test/astra.zip')
