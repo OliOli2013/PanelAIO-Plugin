@@ -163,8 +163,10 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
             return legacy.AIOLoadingScreen._dependency_answer(self, answer)
 
     def start_async_data_load(self):
+        # The catalogue worker belongs to the main panel. The introductory
+        # screen only reads the previous local snapshot and hands it off.
         if not self._panel_opened:
-            return legacy.AIOLoadingScreen.start_async_data_load(self)
+            self._open_panel_safe(legacy.channel_startup_seed())
 
     def _open_panel_safe(self, fetched_data=None):
         if self._panel_opened:

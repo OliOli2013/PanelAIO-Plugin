@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.2-r4",
+  "version": "18.2.2-r5",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "test",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r4_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r5_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/installer.sh",
-  "changelog": "AIO Panel 18.2.2 RC4: sortowanie list kanałów według daty wydania z katalogu. Stable bez zmian.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r4_all.deb"
+  "changelog": "AIO Panel 18.2.2 RC5: szybsze otwieranie panelu oraz szczegóły i zmiany wydania pod INFO dla list kanałów.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r5_all.deb"
 }

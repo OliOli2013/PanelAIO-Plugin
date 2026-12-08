@@ -1,5 +1,5 @@
 #!/bin/sh
-# AIO Panel 18.2.2-r4 — release builder for GitKraken/Linux.
+# AIO Panel 18.2.2-r5 — release builder for GitKraken/Linux.
 # Creates real OPKG-compatible .ipk and dpkg-compatible .deb packages.
 set -eu
 export PYTHONDONTWRITEBYTECODE=1
@@ -7,7 +7,7 @@ export LC_ALL=C
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1795132800}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VERSION=$(tr -d '\r\n ' < "$ROOT/version.txt")
-[ "$VERSION" = 18.2.2-r4 ] || { echo 'Expected AIO Panel 18.2.2-r4' >&2; exit 1; }
+[ "$VERSION" = 18.2.2-r5 ] || { echo 'Expected AIO Panel 18.2.2-r5' >&2; exit 1; }
 PKG=enigma2-plugin-extensions-panelaio
 OUTDIR="$ROOT/release"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/panelaio18-build.XXXXXX")
@@ -42,6 +42,7 @@ if [ -f "$ROOT/tests/test_release_18.py" ]; then
 fi
 python3 "$ROOT/tests/test_dashboard.py"
 python3 "$ROOT/tests/test_panel_1822_ui.py"
+python3 "$ROOT/tests/test_r5_info.py"
 python3 "$ROOT/tests/test_project_status.py"
 python3 "$ROOT/tests/test_install_report.py"
 python3 "$ROOT/tests/test_beta_rollback.py"
@@ -50,6 +51,7 @@ python3 "$ROOT/tests/test_visual_18_2.py" "$DST"
 if [ -n "${AIO_TEST_PYTHON2:-}" ]; then
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_dashboard.py"
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_panel_1822_ui.py"
+    "$AIO_TEST_PYTHON2" "$ROOT/tests/test_r5_info.py"
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_project_status.py"
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_install_report.py"
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_skin_feed.py"

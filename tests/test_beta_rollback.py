@@ -15,7 +15,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STABLE = '18.2.1'
-BETA = '18.2.2-r4'
+BETA = '18.2.2-r5'
 PIN = '16f348418de708cfca03b19b6f5f575ebe2f06f5'
 
 HELPER = '''aio_acquire_lock() { AIO_LOCK_DIR="$1"; printf 'lock %s\\n' "$1" >> "$TRACE"; }
@@ -57,7 +57,7 @@ printf 'opkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
     list-installed) printf 'enigma2-plugin-extensions-panelaio - %s\\n' "$(cat "$DB")" ;;
     status) printf 'Status: install ok installed\\n' ;;
-    compare-versions) [ "$2" = 18.2.2-r4 ] && [ "$4" = 18.2.1 ] ;;
+    compare-versions) [ "$2" = 18.2.2-r5 ] && [ "$4" = 18.2.1 ] ;;
     --force-downgrade|--force-reinstall)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;
@@ -67,7 +67,7 @@ esac
 DPKG = '''#!/bin/sh
 printf 'dpkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
-    --compare-versions) [ "$2" = 18.2.2-r4 ] && [ "$4" = 18.2.1 ] ;;
+    --compare-versions) [ "$2" = 18.2.2-r5 ] && [ "$4" = 18.2.1 ] ;;
     --force-downgrade|-i)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;

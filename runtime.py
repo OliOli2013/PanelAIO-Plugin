@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r4
+Wersja 18.2.2-r5
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -26,7 +26,7 @@ import tempfile
 import inspect
 import hashlib
 import base64
-from threading import Thread, Timer
+from threading import Lock, Thread, Timer
 from twisted.internet import reactor
 
 # Wykrywanie wersji Pythona
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r4")
+VER = _read_local_version("18.2.2-r5")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -2535,27 +2535,39 @@ def _prepare_channel_lists_v1201(repo_lists, s4a_lists_full):
 
 # === FUNKCJE ŁADOWANIA DANYCH (GLOBALNE) ===
 
-def _get_lists_from_repo_sync():
+def _get_lists_from_repo_sync(cache_only=False):
     manifest_url = "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Lists/main/manifest.json"
     tmp_json_path = os.path.join(PLUGIN_TMP_PATH, 'manifest.json')
     cache_json_path = os.path.join(PLUGIN_TMP_PATH, 'manifest_cache.json')
+    persistent_cache = '/etc/enigma2/.panelaio_manifest.cache'
     prepare_tmp_dir()
 
     payload = None
-    if _download_url_to_file(manifest_url, tmp_json_path, timeout=20, tries=3, allow_insecure_fallback=True):
+    if not cache_only and _download_url_to_file(manifest_url, tmp_json_path, timeout=10, tries=2, allow_insecure_fallback=True):
         payload = _load_json_from_file(tmp_json_path)
         normalized = _normalize_repo_manifest(payload)
+        if not any(isinstance(item, dict) and isinstance(item.get('url'), (_unicode_type, str))
+                   and item['url'].strip() for item in normalized):
+            normalized = []
         if normalized:
             payload = normalized
-            try:
-                shutil.copyfile(tmp_json_path, cache_json_path)
-            except Exception:
-                pass
+            for path in (cache_json_path, persistent_cache):
+                try:
+                    _atomic_write(path, json.dumps(normalized, ensure_ascii=True))
+                except Exception:
+                    pass
         else:
             payload = None
 
     if payload is None:
-        payload = _normalize_repo_manifest(_load_json_from_file(cache_json_path))
+        for path in (cache_json_path, persistent_cache):
+            try:
+                if 0 < os.path.getsize(path) <= 2 * 1024 * 1024:
+                    payload = _normalize_repo_manifest(_load_json_from_file(path))
+                    if payload:
+                        break
+            except OSError:
+                pass
         if payload:
             print('[AIO Panel] Using cached channel-list manifest.')
 
@@ -2563,6 +2575,7 @@ def _get_lists_from_repo_sync():
         print('[AIO Panel] Repo data error: manifest unavailable or invalid.')
         return []
 
+    from Plugins.SystemPlugins.PanelAIO.core import channel_info
     lists_menu = []
     for item in payload:
         try:
@@ -2589,6 +2602,8 @@ def _get_lists_from_repo_sync():
                 menu_title = '📡 {} - {} ({})'.format(name, author, version)
                 action = 'archive:{}'.format(url)
                 lists_menu.append((menu_title, action))
+                channel_info.register(menu_title, action, name, author, version,
+                                      item.get('description'), source='PanelAIO-Lists')
         except Exception as e:
             print('[AIO Panel] Pominięto uszkodzony wpis manifestu: {}'.format(e))
     if not lists_menu:
@@ -2695,7 +2710,7 @@ def _s4a_catalog_is_valid(path):
         return False
 
 
-def _get_s4aupdater_lists_dynamic_sync():
+def _get_s4aupdater_lists_dynamic_sync(cache_only=False):
     """Return all dated S4a channel lists; age/Bzyk filtering is applied later."""
     prepare_tmp_dir()
     tmp_list_file = os.path.join(PLUGIN_TMP_PATH, 's4aupdater_list.txt')
@@ -2713,7 +2728,9 @@ def _get_s4aupdater_lists_dynamic_sync():
         'https://s4aupdater.one.pl/s4aupdater_list.txt',
         'http://s4aupdater.one.pl/s4aupdater_list.txt'
     ):
-        if _download_s4a_metadata(source_url, tmp_list_file) and _s4a_catalog_is_valid(tmp_list_file):
+        if cache_only:
+            break
+        if _download_s4a_metadata(source_url, tmp_list_file, timeout=10) and _s4a_catalog_is_valid(tmp_list_file):
             downloaded = True
             break
 
@@ -2777,8 +2794,29 @@ def _get_s4aupdater_lists_dynamic_sync():
         if _is_excluded_channel_list_item(title, action):
             continue
         lists.append((title, action))
+        from Plugins.SystemPlugins.PanelAIO.core import channel_info
+        channel_info.register(title, action, display_name, release=date_info, source='S4aUpdater')
     print('[AIO Panel] S4aUpdater: wczytano {} wpisów przed filtrem daty.'.format(len(lists)))
     return lists
+
+
+def channel_startup_seed():
+    """Build the first screen from local data only, before any network work."""
+    result = {'repo_lists': [], 's4a_lists_full': [], 'channel_status': {},
+              'channel_loading': True, 'channel_refresh_pending': True}
+    for key, loader in (('repo_lists', _get_lists_from_repo_sync),
+                        ('s4a_lists_full', _get_s4aupdater_lists_dynamic_sync)):
+        try:
+            result[key] = loader(cache_only=True)
+        except Exception as error:
+            print('[AIO Panel] local catalogue:', error)
+    for name, action in result['repo_lists'] + result['s4a_lists_full']:
+        if action.startswith(('archive:', 's4archive:')):
+            result['channel_status'][action] = 'checking'
+    return result
+
+
+_CHANNEL_PROVIDER_LOCKS = dict((key, Lock()) for key in ('repo_lists', 's4a_lists_full'))
 
 
 def _get_best_oscam_version_info_sync():
@@ -4958,7 +4996,102 @@ class PanelAIO(Screen):
         
         self.onFirstExecBegin.append(self.post_initial_setup)
         self.onExecBegin.append(self._on_exec_begin)
+        if self.fetched_data_cache.get('channel_refresh_pending'):
+            self.onShown.append(self._start_startup_refresh)
         self.set_language(self.lang) 
+
+    def _start_startup_refresh(self):
+        if self._closed or not self.fetched_data_cache.pop('channel_refresh_pending', False):
+            return
+        self._catalogue_pending = set(('repo_lists', 's4a_lists_full'))
+        for key, loader in (('repo_lists', _get_lists_from_repo_sync),
+                            ('s4a_lists_full', _get_s4aupdater_lists_dynamic_sync)):
+            previous = tuple(self.fetched_data_cache.get(key, ()))
+            thread = Thread(target=self._refresh_provider, args=(key, loader, previous))
+            thread.daemon = True
+            thread.start()
+        thread = Thread(target=self._refresh_optional_data)
+        thread.daemon = True
+        thread.start()
+
+    def _refresh_provider(self, key, loader, previous):
+        from Plugins.SystemPlugins.PanelAIO.core.list_health import inspect_lists
+        try:
+            with _CHANNEL_PROVIDER_LOCKS[key]:
+                rows = loader() or list(previous)
+        except Exception as error:
+            print('[AIO Panel] catalogue refresh:', error)
+            rows = list(previous)
+        rows = [item for item in rows
+                if not _is_excluded_channel_list_item(item[0], item[1])
+                and _channel_item_is_recent(item, source='repo' if key == 'repo_lists' else 's4a')]
+        status = dict((item[1], 'checking') for item in rows
+                      if item[1].startswith(('archive:', 's4archive:')))
+        reactor.callFromThread(self._apply_provider_refresh, key, rows, status, False)
+        try:
+            results = inspect_lists(rows, workers=2, budget=42)
+        except Exception as error:
+            print('[AIO Panel] catalogue verification:', error)
+            results = {}
+        status = dict((action, results.get(action.split(':', 1)[1], 'unavailable'))
+                      for action in status)
+        reactor.callFromThread(self._apply_provider_refresh, key, rows, status, True)
+
+    def _apply_provider_refresh(self, key, rows, status, done):
+        if self._closed:
+            return
+        if done:
+            self._catalogue_pending.discard(key)
+        data = self.fetched_data_cache
+        data[key] = rows
+        current_actions = set(action for name, action in data['repo_lists'] + data['s4a_lists_full'])
+        statuses = dict((action, value) for action, value in data['channel_status'].items()
+                        if action in current_actions)
+        statuses.update(status)
+        data['channel_status'] = statuses
+        data['channel_loading'] = bool(self._catalogue_pending)
+        self._redraw_preserving_selection()
+
+    def _refresh_optional_data(self):
+        from Plugins.SystemPlugins.PanelAIO.core.feed_inventory import skin_packages
+        data = {}
+        for key, loader in (('available_skins', skin_packages),
+                            ('best_oscam_version', _get_best_oscam_version_info_sync),
+                            ('local_oscam_version', _get_local_oscam_version_info_sync),
+                            ('levi45_version', _get_levi45_available_version_sync)):
+            try:
+                data[key] = loader()
+            except Exception as error:
+                print('[AIO Panel] optional catalogue data %s: %s' % (key, error))
+        reactor.callFromThread(self._apply_optional_refresh, data)
+
+    def _apply_optional_refresh(self, data):
+        if not self._closed:
+            self.fetched_data_cache.update(data)
+            self._redraw_preserving_selection()
+
+    def _redraw_preserving_selection(self):
+        title, action = None, None
+        index = self._get_list_index(self['menu'])
+        if self.tabs and 0 <= self.active_tab < len(self.tabs):
+            title, items = self.tabs[self.active_tab]
+            if index is not None and 0 <= index < len(items):
+                action = items[index][1]
+        focus = self._focus
+        self.set_language(self.lang)
+        updated_index = next((i for i, tab in enumerate(self.tabs) if tab[0] == title), self.active_tab)
+        if updated_index != self.active_tab:
+            self.switch_tab(updated_index)
+        if self.tabs and action is not None:
+            for i, item in enumerate(self.tabs[self.active_tab][1]):
+                if item[1] == action:
+                    widget = self['menu']
+                    move = getattr(widget, 'moveToIndex', None) or getattr(widget, 'setIndex', None)
+                    if move is not None:
+                        move(i)
+                    break
+        self._focus = focus
+        self._apply_focus()
 
     # --- FUNKCJE ZAKŁADEK ---
     def _make_menu(self, role):
@@ -5114,12 +5247,21 @@ class PanelAIO(Screen):
             local_oscam_version = self.fetched_data_cache.get("local_oscam_version", "Online")
             levi45_version = self.fetched_data_cache.get("levi45_version", "Online")
 
-            if not repo_lists:
+            if not repo_lists and 'channel_status' not in self.fetched_data_cache:
                 repo_lists = [(TRANSLATIONS[lang]["loading_error_text"] + " (REPO)", "SEPARATOR")]
             
             # v14.0.1: repo + wszystkie datowane listy S4a z ostatnich 12 miesięcy;
             # Bzyk83 jest wykluczony globalnie, a kolejność pozostaje datowa.
             final_channel_lists = _prepare_channel_lists_v1201(repo_lists, s4a_lists_full)
+            if not final_channel_lists and 'channel_status' in self.fetched_data_cache:
+                loading = self.fetched_data_cache.get('channel_loading')
+                if lang == 'PL':
+                    notice = ('Sprawdzam katalogi list…' if loading else
+                              'Źródła niedostępne. Brak zapisanych list.')
+                else:
+                    notice = ('Checking channel catalogues…' if loading else
+                              'Sources unavailable. No cached channel lists.')
+                final_channel_lists.append((notice, 'SEPARATOR'))
             
             softcam_menu = list(SOFTCAM_AND_PLUGINS_PL if lang == 'PL' else SOFTCAM_AND_PLUGINS_EN)
             tools_menu = list(SYSTEM_TOOLS_PL if lang == 'PL' else SYSTEM_TOOLS_EN)
@@ -5129,7 +5271,7 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.2-r4':
+            if _read_local_version('') == '18.2.2-r5':
                 label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
@@ -5473,9 +5615,9 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r4':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r4.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r4.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.2-r5':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r5.' if pl else
+                                'Rollback is available only from Beta 18.2.2-r5.', MessageBox.TYPE_INFO)
             return
         text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
@@ -5486,7 +5628,7 @@ class PanelAIO(Screen):
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r4'):
+                or _read_local_version('') != '18.2.2-r5'):
             return
         self._self_update_running = True
         title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
@@ -5803,7 +5945,7 @@ class PanelAIO(Screen):
             name, action = items[idx]
         except Exception:
             return
-        if action == "SEPARATOR":
+        if action == "SEPARATOR" or not self._catalogue_install_allowed(action):
             return
 
         if self.image_type in ["hyperion", "vti"] and action == "CMD:MANAGE_DVBAPI":
@@ -5970,8 +6112,9 @@ class PanelAIO(Screen):
             if manual:
                 self.show_detected_update_prompt()
         else:
-            self.update_info = None
-            self.set_language(self.lang)
+            if self.update_info is not None:
+                self.update_info = None
+                self._redraw_preserving_selection()
             if manual:
                 show_message_compat(self.sess, TRANSLATIONS[self.lang]["already_latest"].format(ver=local), MessageBox.TYPE_INFO)
 
@@ -5996,7 +6139,7 @@ class PanelAIO(Screen):
         except Exception:
             pass
         try:
-            self.set_language(self.lang)
+            self._redraw_preserving_selection()
         except Exception as e:
             print("[AIO Panel] Update UI refresh error:", e)
 
@@ -6253,7 +6396,22 @@ class PanelAIO(Screen):
         run_command_in_background(self.sess, title, [command], callback_on_finish=done)
 
     # --- GŁÓWNY WYKONAWCA AKCJI ---
+    def _catalogue_install_allowed(self, action):
+        if (action.startswith(('archive:', 's4archive:'))
+                and 'channel_status' in self.fetched_data_cache):
+            state = self.fetched_data_cache['channel_status'].get(ensure_unicode(action), 'unavailable')
+            if state != 'available':
+                from Plugins.SystemPlugins.PanelAIO.core.channel_info import status_label
+                note = (u'\nNie można teraz zainstalować tej listy.' if self.lang == 'PL' else
+                        u'\nThis channel list cannot be installed now.')
+                show_message_compat(self.sess, ensure_str(ensure_unicode(status_label(state, self.lang)) + note),
+                                    MessageBox.TYPE_INFO, timeout=7)
+                return False
+        return True
+
     def execute_action(self, name, action):
+        if not self._catalogue_install_allowed(action):
+            return
         from Plugins.SystemPlugins.PanelAIO.core import project_status
         if project_status.project_for_action(action):
             state = project_status.local_project_status(action)

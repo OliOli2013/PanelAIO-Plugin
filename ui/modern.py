@@ -19,7 +19,7 @@ from threading import Thread
 
 from Components.Label import Label
 from Components.Pixmap import Pixmap
-from Plugins.SystemPlugins.PanelAIO.core import project_status
+from Plugins.SystemPlugins.PanelAIO.core import channel_info, project_status
 try:
     from Components.config import config
 except Exception:
@@ -436,7 +436,10 @@ class ModernPanelAIO(legacy.PanelAIO):
             pass
         items = self.tabs[tab_index][1]
         category = CATEGORY_ICONS.get(legacy.ensure_unicode(self.tabs[tab_index][0]), 'system')
-        rows = [(_strip_leading_symbol(name), self._row_icon(action, category)) for name, action in items]
+        statuses = self.fetched_data_cache.get('channel_status', {})
+        marks = {'checking': u'…  ', 'unavailable': u'⚠  ', 'invalid': u'✕  '}
+        rows = [(marks.get(statuses.get(legacy.ensure_unicode(action)), u'') + _strip_leading_symbol(name),
+                 self._row_icon(action, category)) for name, action in items]
         self['menu'].set_rows(rows, self.show_icons)
         self['menu'].moveToIndex(0)
         self.update_function_description()
@@ -590,6 +593,11 @@ class ModernPanelAIO(legacy.PanelAIO):
                 self._detail_text = description
                 if project_status.project_for_action(action) and category_icon == 'projects':
                     description = u'INFO  ·  ' + (u'Status i wersje' if self.lang == 'PL' else u'Status and versions') + u'\n' + description
+                elif channel_info.is_channel(action):
+                    state = self.fetched_data_cache.get('channel_status', {}).get(legacy.ensure_unicode(action))
+                    description = ((u'INFO  ·  Wydanie listy' if self.lang == 'PL' else
+                                    u'INFO  ·  Channel list release') + u'\n' +
+                                   legacy.ensure_unicode(channel_info.status_label(state, self.lang)) + u'\n' + description)
                 elif self._media:
                     kind = self._media_label()
                     hint = u'INFO  ·  ' + kind
@@ -686,6 +694,15 @@ class ModernPanelAIO(legacy.PanelAIO):
     def open_support(self):
         if self._focus == 'menu':
             name, action = self._current_item()[:2]
+            if channel_info.is_channel(action):
+                facts = channel_info.details(name, action, self.lang,
+                                             self.fetched_data_cache.get('channel_status', {}).get(legacy.ensure_unicode(action)))
+                return self.sess.open(legacy.AIOTextViewerScreen,
+                                      legacy.ensure_str(u'Wydanie listy kanałów' if self.lang == 'PL' else
+                                                        u'Channel list release'),
+                                      legacy.ensure_str(facts),
+                                      legacy.ensure_str(u'▲/▼  Przewiń   EXIT: wróć' if self.lang == 'PL' else
+                                                        u'▲/▼  Scroll   EXIT: back'))
             if project_status.project_for_action(action):
                 return self.sess.open(ProjectInfoScreen, self, action, _strip_leading_symbol(name))
         return self._open_media_support()

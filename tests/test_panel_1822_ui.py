@@ -9,6 +9,8 @@ def test_intro(runtime, modern, main):
     session = Session()
     setting = startup.startup_intro_setting()
     original_asset = startup._ART
+    original_seed = runtime.channel_startup_seed
+    original_deps = startup.ModernLoadingScreen._deps_present
     payload = {'repo_lists': [], 's4a_lists_full': []}
 
     def open_start():
@@ -16,9 +18,12 @@ def test_intro(runtime, modern, main):
         assert session.last[0] is modern.ModernLoadingScreen
         callback = session.callback
         loading = session.activate_last_dialog()
+        loading.start_loading_process()
         return loading, callback
 
     try:
+        runtime.channel_startup_seed = lambda: payload
+        startup.ModernLoadingScreen._deps_present = lambda self: True
         for dims in ((720, 576), (1280, 720), (1920, 1080), (3840, 2160)):
             Geometry.dims = dims
             loading, callback = open_start()
@@ -27,7 +32,6 @@ def test_intro(runtime, modern, main):
             assert loading['brand'].instance.path.endswith('aio_panel.png')
             assert not loading['fallback'].visible and not loading['message'].visible
             assert loading['progress'].value_range == (0, 100)
-            loading._open_panel_safe(payload)
             assert not hasattr(loading, 'result')
             timer = loading._timer
             tick = timer.callback[0]
@@ -43,9 +47,7 @@ def test_intro(runtime, modern, main):
 
         waiting, callback = open_start()
         waiting['intro_actions'].actions['ok']()
-        assert waiting['message'].visible and not waiting['brand'].visible
-        assert not hasattr(waiting, 'result')
-        waiting._open_panel_safe(payload)
+        assert waiting.result == (payload,)
         callback(*waiting.result)
         assert session.last[:2] == (modern.ModernPanelAIO, (payload,))
 
@@ -59,7 +61,6 @@ def test_intro(runtime, modern, main):
         startup._ART = '/missing-aio-panel-title.png'
         missing, callback = open_start()
         assert missing['fallback'].visible and missing._timer is not None
-        missing._open_panel_safe(payload)
         missing['intro_actions'].actions['ok']()
         assert missing.result == (payload,)
 
@@ -67,10 +68,11 @@ def test_intro(runtime, modern, main):
         disabled, callback = open_start()
         assert disabled._timer is None and not disabled._intro_active
         assert ET.fromstring(disabled.skin).find("widget[@name='brand']") is None
-        disabled._open_panel_safe(payload)
         assert disabled.result == (payload,)
     finally:
         startup._ART = original_asset
+        runtime.channel_startup_seed = original_seed
+        startup.ModernLoadingScreen._deps_present = original_deps
         setting.value = True
         Geometry.dims = (1280, 720)
 
@@ -107,12 +109,92 @@ def test_card(runtime, modern):
         modern.project_status.status_details = original
 
 
+def test_catalogue_refresh(runtime, modern):
+    from Plugins.SystemPlugins.PanelAIO.core import list_health
+    import datetime
+    today = datetime.date.today().isoformat()
+    cached = ('Cached (' + today + ')', 'archive:https://example.test/slow.zip')
+    newest = ('Newest (' + today + ')', 'archive:https://example.test/good.zip')
+    bad = ('Bad (' + today + ')', 's4archive:https://example.test/bad.zip')
+    threads, callbacks, installed = [], [], []
+
+    class Thread(object):
+        def __init__(self, target, args=()):
+            self.job = (target, args)
+        def start(self):
+            threads.append(self.job)
+
+    def checker(url, timeout, deadline):
+        if url.endswith('slow.zip'):
+            raise IOError('offline')
+        if url.endswith('bad.zip'):
+            raise list_health.InvalidArchive('bad CRC')
+        return True
+
+    state = list_health.inspect_lists([cached, newest, bad], checker=checker)
+    assert state == {cached[1][8:]: 'unavailable', newest[1][8:]: 'available', bad[1][10:]: 'invalid'}
+    old = (runtime.Thread, runtime.reactor.callFromThread, runtime._get_lists_from_repo_sync,
+           runtime._get_s4aupdater_lists_dynamic_sync, list_health.probe, runtime.install_archive)
+    try:
+        runtime.Thread = Thread
+        runtime.reactor.callFromThread = lambda fn, *args: callbacks.append((fn, args))
+        runtime._get_lists_from_repo_sync = lambda cache_only=False: [cached] if cache_only else [newest, cached]
+        runtime._get_s4aupdater_lists_dynamic_sync = lambda cache_only=False: [bad] if cache_only else []
+        list_health.probe = checker
+        runtime.install_archive = lambda *a, **k: installed.append(a)
+        session = Session()
+        panel = modern.ModernPanelAIO(session, runtime.channel_startup_seed())
+        assert panel._current_item()[1] == cached[1]
+        panel._start_startup_refresh()
+        assert len(threads) == 3 and not callbacks
+        panel._start_startup_refresh()
+        assert len(threads) == 3
+        panel.ok_pressed()
+        assert not installed
+        for fn, args in threads[:2]:
+            fn(*args)
+        assert panel._current_item()[1] == cached[1] and callbacks
+        for fn, args in callbacks:
+            fn(*args)
+        assert panel._current_item()[1] == cached[1]
+        assert not panel.fetched_data_cache['channel_loading']
+        assert panel.fetched_data_cache['channel_status'] == {
+            cached[1]: 'unavailable', newest[1]: 'available', bad[1]: 'invalid'}
+        for name, action in [cached, bad]:
+            panel.execute_action(name, action)
+        assert not installed
+        panel.execute_action(*newest)
+        assert len(installed) == 1
+        panel._focus = 'sidebar'
+        panel.switch_tab(1)
+        before = (panel.tabs[1][0], panel._focus)
+        panel._apply_optional_refresh({'available_skins': []})
+        assert (panel.tabs[panel.active_tab][0], panel._focus) == before
+        panel._stop_health_timer()
+        original_tabs = panel.tabs
+        panel._apply_provider_refresh('repo_lists', [], {}, True)
+        assert panel.tabs is original_tabs
+
+        runtime._get_lists_from_repo_sync = lambda cache_only=False: []
+        runtime._get_s4aupdater_lists_dynamic_sync = lambda cache_only=False: []
+        empty_panel = modern.ModernPanelAIO(Session(), runtime.channel_startup_seed())
+        assert 'Sprawdzam' in empty_panel._current_item()[0]
+        empty_panel._catalogue_pending = set(('repo_lists', 's4a_lists_full'))
+        empty_panel._apply_provider_refresh('repo_lists', [], {}, True)
+        empty_panel._apply_provider_refresh('s4a_lists_full', [], {}, True)
+        assert 'Brak zapisanych list' in empty_panel._current_item()[0]
+    finally:
+        (runtime.Thread, runtime.reactor.callFromThread, runtime._get_lists_from_repo_sync,
+         runtime._get_s4aupdater_lists_dynamic_sync, list_health.probe, runtime.install_archive) = old
+
+
 def main():
     setup()
     from Plugins.SystemPlugins.PanelAIO import runtime
     from Plugins.SystemPlugins.PanelAIO.ui import modern, main as panel_entry
     test_intro(runtime, modern, panel_entry)
     test_card(runtime, modern)
+    test_catalogue_refresh(runtime, modern)
     assert runtime._self_update_version_key('18.2.1') < runtime._self_update_version_key('18.2.2~rc1')
     assert runtime._self_update_version_key('18.2.2~rc1') < runtime._self_update_version_key('18.2.2')
     assert runtime._self_update_version_key('18.2.2') < runtime._self_update_version_key('18.2.2-r1')
@@ -128,7 +210,7 @@ def main():
     assert runtime._extract_channel_date_key(*undated) == 0
     assert runtime._sort_channel_lists_v12([koncior, astra, multi, undated]) == [astra, multi, koncior, undated]
 
-    print('OK: full-screen title, background load gate, 30 timer ticks, skip, exit, disable, fallback and project INFO')
+    print('OK: intro handoff, asynchronous catalogue refresh, offline/invalid rows, selection and install gate')
 
 
 if __name__ == '__main__':

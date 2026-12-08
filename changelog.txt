@@ -1,3 +1,8 @@
+18.2.2-r5 (Test/Beta)
+- Szybszy start panelu; katalog list i stan źródeł odświeżają się po otwarciu menu.
+- INFO list: pełna nazwa, autor, data wydania i zmiany AIO Team przypisane do wydania.
+- Bez zmian w Stable, HD Satelit i zawartości list.
+
 18.2.2-r4 (Test/Beta)
 - Listy kanałów: sortowanie według daty wydania z katalogu, bez dat wyciąganych z nazw ZIP.
 - Bez zmian w Stable, HD Satelit i zawartości list.

@@ -470,10 +470,10 @@ def exercise():
     panel.switch_tab(0)
     assert panel['skin_preview'].visible and not panel['flash_value'].visible
     panel.open_support()
-    assert session.last[0] is FeatureCardScreen
+    assert session.last[0] is runtime.AIOTextViewerScreen
     card = session.activate_last_dialog()
-    assert 'Polska_13E_AIO_Panel.zip' in ensure_unicode(card['source'].getText())
-    assert 'bukiety' in ensure_unicode(card['body'].getText()).lower()
+    facts = ensure_unicode(card['text'].getText())
+    assert 'Polska 13E AIO Panel' in facts and 'Data wydania:' in facts
     card.execEnd()
     for ti, (_, items) in enumerate(panel.tabs):
         unknown = [ri for ri, (_, a) in enumerate(items) if a == 'feed:native-enigma2-skin-aio-unknown-test']
