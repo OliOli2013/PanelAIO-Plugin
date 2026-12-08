@@ -3,6 +3,8 @@
 from __future__ import absolute_import, unicode_literals
 
 import os
+import time
+import math
 import xml.etree.ElementTree as ET
 
 from Components.ActionMap import ActionMap
@@ -17,11 +19,15 @@ from Plugins.SystemPlugins.PanelAIO.ui.appearance import fit_skin, preferences, 
 _ART = os.path.join(legacy.PLUGIN_PATH, 'assets', 'modern', 'intro', 'aio_panel.png')
 _TICKS = 30
 _TICK_MS = 80
+_MAX_WAIT = 8.0
+_clock = getattr(time, 'monotonic', time.time)
 _CINEMA = """<screen name="AIOPanelCinema" position="0,0" size="1280,720"
 flags="wfNoBorder" backgroundColor="#030b22">
  <widget name="brand" position="0,0" size="1280,720" scale="1" zPosition="1" />
  <widget name="fallback" position="132,267" size="1016,143" font="Regular;48"
  halign="center" valign="center" foregroundColor="#F4F9FF" transparent="1" />
+ <widget name="phase" position="200,610" size="880,30" font="Regular;19"
+ halign="center" foregroundColor="#F4F9FF" transparent="1" zPosition="2" />
  <widget name="progress" position="310,649" size="660,5" foregroundColor="#00D7FF"
  backgroundColor="#0C2845" zPosition="2" />
  <widget name="hint" position="200,666" size="880,30" font="Regular;18" halign="center"
@@ -76,6 +82,10 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         self._timer = None
         self._timer_connection = None
         self._ticks = 0
+        self._wait_started = None
+        self._job = None
+        self._phase = None
+        self._progress = 0
         self._pl = legacy._operation_language(session) == 'PL'
         size = legacy._desktop_size()
         if self._intro_active:
@@ -85,6 +95,8 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
             self['fallback'] = Label(legacy.ensure_str('AIO PANEL\nAIO Hub Enigma 2'))
             self['progress'] = ProgressBar()
             self['progress'].setRange((0, 100))
+            self['progress'].setValue(0)
+            self['phase'] = Label('')
             self['hint'] = Label(legacy.ensure_str('OK: pomiń    EXIT: zamknij' if self._pl else 'OK: skip    EXIT: close'))
             self.onLayoutFinish.append(self._start_intro)
         else:
@@ -98,6 +110,7 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if not self._intro_active or self._panel_opened:
             return
         self['message'].hide()
+        self._update_intro()
         try:
             pixmap = LoadPixmap(path=legacy.ensure_str(_ART))
             if pixmap is not None and self['brand'].instance is not None:
@@ -119,9 +132,52 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if not self._intro_active or self._panel_opened:
             return
         self._ticks += 1
-        self['progress'].setValue(min(100, self._ticks * 100 // _TICKS))
-        if self._ticks >= _TICKS:
-            self._skip_intro()
+        self._update_intro()
+
+    def _update_intro(self):
+        if not self._intro_active or self._panel_opened:
+            return
+        data = self._ready_data
+        elapsed = max(0, _clock() - self._wait_started) if self._wait_started is not None else 0
+        minimum_finished = self._ticks >= _TICKS
+        if data is None:
+            phase = 'Uruchamianie AIO Panel…' if self._pl else 'Starting AIO Panel…'
+            progress = min(20, self._ticks * 20 // _TICKS)
+        else:
+            states = list(data.get('channel_status', {}).values())
+            checked = sum(state != 'checking' for state in states)
+            ready = 'available' in states
+            finished = not data.get('channel_loading')
+            timed_out = elapsed >= _MAX_WAIT
+            if (minimum_finished and (ready or finished)) or timed_out:
+                self['progress'].setValue(100)
+                self._skip_intro()
+                return
+            seconds = int(math.ceil(max(0, _MAX_WAIT - elapsed)))
+            if ready:
+                phase = 'Listy gotowe' if self._pl else 'Channel lists ready'
+            elif finished:
+                phase = 'Brak zweryfikowanych list' if self._pl else 'No verified channel lists'
+            elif states:
+                template = ('Sprawdzanie list: {0}/{1}  •  do otwarcia maks. {2} s' if self._pl else
+                            'Checking lists: {0}/{1}  •  opens within {2} s')
+                phase = template.format(checked, len(states), seconds)
+            else:
+                template = ('Pobieranie katalogów  •  do otwarcia maks. {0} s' if self._pl else
+                            'Fetching catalogues  •  opens within {0} s')
+                phase = template.format(seconds)
+            progress = (90 if ready or finished else
+                        20 + min(20, self._ticks * 20 // _TICKS)
+                        + (checked * 50 // len(states) if states else 0))
+            # Keep moving even when a server is silent, aligned with the real
+            # fallback deadline shown beside the measured archive progress.
+            progress = max(progress, min(95, int(95 * elapsed / _MAX_WAIT)))
+        if phase != self._phase:
+            self._phase = phase
+            self['phase'].setText(legacy.ensure_str(phase))
+        if progress > self._progress:
+            self._progress = progress
+            self['progress'].setValue(progress)
 
     def _stop_timer(self):
         if self._timer is not None:
@@ -140,7 +196,7 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if self._ready_data is not None:
             self._open_panel_safe(self._ready_data)
         else:
-            for name in ('brand', 'fallback', 'progress', 'hint'):
+            for name in ('brand', 'fallback', 'progress', 'hint', 'phase'):
                 self[name].hide()
             self['message'].show()
 
@@ -153,6 +209,9 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         self._panel_opened = True
         self._intro_active = False
         self._stop_timer()
+        if self._job is not None:
+            self._job.listener = None
+            self._job = None
         timer = self._loading_timeout_call
         if timer is not None and timer.active():
             timer.cancel()
@@ -163,10 +222,18 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
             return legacy.AIOLoadingScreen._dependency_answer(self, answer)
 
     def start_async_data_load(self):
-        # The catalogue worker belongs to the main panel. The introductory
-        # screen only reads the previous local snapshot and hands it off.
-        if not self._panel_opened:
-            self._open_panel_safe(legacy.channel_startup_seed())
+        if self._panel_opened or self._ready_data is not None:
+            return
+        data = legacy.channel_startup_seed()
+        if not self._intro_active:
+            self._open_panel_safe(data)
+            return
+        self._ready_data = data
+        self._wait_started = _clock()
+        self._job = legacy.ChannelCatalogueRefresh(data)
+        self._job.listener = self._update_intro
+        self._job.start()
+        self._update_intro()
 
     def _open_panel_safe(self, fetched_data=None):
         if self._panel_opened:
@@ -177,5 +244,7 @@ class ModernLoadingScreen(legacy.AIOLoadingScreen):
         if self._intro_active:
             self._ready_data = data
             return
+        if self._job is not None:
+            data['_startup_catalogue'] = self._job
         self._cleanup()
         self.close(data)

@@ -155,7 +155,7 @@ def probe(url, timeout=12, deadline=None):
         try: os.unlink(path)
         except OSError: pass
 
-def inspect_lists(items, workers=4, budget=60, checker=None, on_available=None):
+def inspect_lists(items, workers=4, budget=60, checker=None, on_available=None, on_checked=None):
     """Report each archive's health without waiting to show successful checks."""
     checker = checker or probe
     deadline = time.time() + budget
@@ -199,12 +199,14 @@ def inspect_lists(items, workers=4, budget=60, checker=None, on_available=None):
                 batch.append(finished.get_nowait())
             except Empty:
                 break
-        available = []
+        available, checked = [], {}
         for url, status, completed_at in batch:
             if completed_at <= deadline:
-                results[url] = status
+                results[url] = checked[url] = status
                 if status == 'available':
                     available.append(url)
+        if checked and on_checked is not None:
+            on_checked(checked)
         if available and on_available is not None:
             on_available(available)
     return dict((url, results.get(url, 'unavailable')) for url in urls)

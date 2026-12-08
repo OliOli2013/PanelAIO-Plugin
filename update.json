@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.2-r8",
+  "version": "18.2.2-r9",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "test",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r8_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r9_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/installer.sh",
-  "changelog": "AIO Panel 18.2.2 RC8: listy kanałów pojawiają się po kolei po udanym sprawdzeniu; najnowsze wydania są weryfikowane pierwsze. Uszkodzone i niezweryfikowane archiwa nie są wyświetlane.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r8_all.deb"
+  "changelog": "AIO Panel 18.2.2 RC9: czołówka pokazuje sprawdzanie list i maksymalny czas do wejścia do panelu. Gotowa lista kończy czekanie; po 8 s pozostałe kontrole trwają w tle.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r9_all.deb"
 }

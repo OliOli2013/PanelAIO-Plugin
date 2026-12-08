@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r8
+Wersja 18.2.2-r9
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r8")
+VER = _read_local_version("18.2.2-r9")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -2821,6 +2821,94 @@ def channel_startup_seed():
 _CHANNEL_PROVIDER_LOCKS = dict((key, Lock()) for key in ('repo_lists', 's4a_lists_full'))
 
 
+def _merge_channel_refresh(data, pending, key, rows, status, done):
+    before = data['channel_status']
+    has_visible_change = (done or data.get(key) != rows or any(
+        (value == 'available') != (before.get(action) == 'available')
+        for action, value in status.items()))
+    if done:
+        pending.discard(key)
+    data[key] = rows
+    current_actions = set(action for name, action in data['repo_lists'] + data['s4a_lists_full'])
+    statuses = dict((action, value) for action, value in data['channel_status'].items()
+                    if action in current_actions)
+    statuses.update(status)
+    data['channel_status'] = statuses
+    data['channel_loading'] = bool(pending)
+    return has_visible_change
+
+
+def _channel_loaders():
+    return (('repo_lists', _get_lists_from_repo_sync),
+            ('s4a_lists_full', _get_s4aupdater_lists_dynamic_sync))
+
+
+class ChannelCatalogueRefresh(object):
+    """One catalogue job shared by the intro and the panel, on the GUI reactor."""
+    def __init__(self, data):
+        self.data = data
+        self.listener = None
+        self.progress_notifications = True
+        self.pending = set(key for key, _ in _channel_loaders())
+        self.started = False
+
+    def start(self):
+        if self.started:
+            return
+        self.started = True
+        self.data.pop('channel_refresh_pending', None)
+        for key, loader in _channel_loaders():
+            previous = tuple(self.data.get(key, ()))
+            thread = Thread(target=_scan_channel_provider,
+                            args=(key, loader, previous, self._apply_provider_refresh))
+            thread.daemon = True
+            try:
+                thread.start()
+            except Exception:
+                self._apply_provider_refresh(key, [], {}, True)
+
+    def _apply_provider_refresh(self, key, rows, status, done):
+        visible_change = _merge_channel_refresh(self.data, self.pending, key, rows, status, done)
+        listener = self.listener
+        if listener is not None and (visible_change or self.progress_notifications):
+            listener()
+
+
+def _scan_channel_provider(key, loader, previous, apply):
+    from Plugins.SystemPlugins.PanelAIO.core.list_health import inspect_lists
+    try:
+        with _CHANNEL_PROVIDER_LOCKS[key]:
+            rows = loader() or list(previous)
+    except Exception as error:
+        print('[AIO Panel] catalogue refresh:', error)
+        rows = list(previous)
+    rows = [item for item in rows
+            if not _is_excluded_channel_list_item(item[0], item[1])
+            and _channel_item_is_recent(item, source='repo' if key == 'repo_lists' else 's4a')]
+    # Check the latest releases first; the displayed order remains the
+    # normal catalogue sort, independent of which HTTP request finishes first.
+    rows.sort(key=lambda item: _extract_channel_date_key(item[0]), reverse=True)
+    status = dict((item[1], 'checking') for item in rows
+                  if item[1].startswith(('archive:', 's4archive:')))
+    by_url = {}
+    for action in status:
+        by_url.setdefault(action.split(':', 1)[1], []).append(action)
+    reactor.callFromThread(apply, key, rows, status, False)
+
+    def publish(checked):
+        ready = dict((action, state) for url, state in checked.items() for action in by_url.get(url, ()))
+        if ready:
+            reactor.callFromThread(apply, key, rows, ready, False)
+
+    try:
+        results = inspect_lists(rows, workers=2, budget=42, on_checked=publish)
+    except Exception as error:
+        print('[AIO Panel] catalogue verification:', error)
+        results = {}
+    status = dict((action, results.get(action.split(':', 1)[1], 'unavailable'))
+                  for action in status)
+    reactor.callFromThread(apply, key, rows, status, True)
+
 def _get_best_oscam_version_info_sync():
     """Show version offered by active receiver feed (not a hardcoded revision).
 
@@ -4929,6 +5017,7 @@ class PanelAIO(Screen):
             self.image_type = "vti"
 
         self.fetched_data_cache = fetched_data
+        self._startup_catalogue = fetched_data.pop('_startup_catalogue', None)
         self.update_info = None
         self.update_prompt_shown = False
         self._update_check_running = False
@@ -5003,73 +5092,39 @@ class PanelAIO(Screen):
         
         self.onFirstExecBegin.append(self.post_initial_setup)
         self.onExecBegin.append(self._on_exec_begin)
-        if self.fetched_data_cache.get('channel_refresh_pending'):
+        if self.fetched_data_cache.get('channel_refresh_pending') or self._startup_catalogue:
             self.onShown.append(self._start_startup_refresh)
-        self.set_language(self.lang) 
+        self.set_language(self.lang)
+        if self._startup_catalogue:
+            self._startup_catalogue.progress_notifications = False
+            self._startup_catalogue.listener = self._redraw_preserving_selection
 
     def _start_startup_refresh(self):
-        if self._closed or not self.fetched_data_cache.pop('channel_refresh_pending', False):
+        if self._closed or getattr(self, '_startup_optional_started', False):
             return
-        self._catalogue_pending = set(('repo_lists', 's4a_lists_full'))
-        for key, loader in (('repo_lists', _get_lists_from_repo_sync),
-                            ('s4a_lists_full', _get_s4aupdater_lists_dynamic_sync)):
-            previous = tuple(self.fetched_data_cache.get(key, ()))
-            thread = Thread(target=self._refresh_provider, args=(key, loader, previous))
-            thread.daemon = True
-            thread.start()
+        if self.fetched_data_cache.pop('channel_refresh_pending', False):
+            self._catalogue_pending = set(key for key, _ in _channel_loaders())
+            for key, loader in _channel_loaders():
+                previous = tuple(self.fetched_data_cache.get(key, ()))
+                thread = Thread(target=self._refresh_provider, args=(key, loader, previous))
+                thread.daemon = True
+                thread.start()
+        elif not self._startup_catalogue:
+            return
+        self._startup_optional_started = True
         thread = Thread(target=self._refresh_optional_data)
         thread.daemon = True
         thread.start()
 
     def _refresh_provider(self, key, loader, previous):
-        from Plugins.SystemPlugins.PanelAIO.core.list_health import inspect_lists
-        try:
-            with _CHANNEL_PROVIDER_LOCKS[key]:
-                rows = loader() or list(previous)
-        except Exception as error:
-            print('[AIO Panel] catalogue refresh:', error)
-            rows = list(previous)
-        rows = [item for item in rows
-                if not _is_excluded_channel_list_item(item[0], item[1])
-                and _channel_item_is_recent(item, source='repo' if key == 'repo_lists' else 's4a')]
-        # Check the latest releases first; the displayed order remains the
-        # normal catalogue sort, independent of which HTTP request finishes first.
-        rows.sort(key=lambda item: _extract_channel_date_key(item[0]), reverse=True)
-        status = dict((item[1], 'checking') for item in rows
-                      if item[1].startswith(('archive:', 's4archive:')))
-        by_url = {}
-        for action in status:
-            by_url.setdefault(action.split(':', 1)[1], []).append(action)
-        reactor.callFromThread(self._apply_provider_refresh, key, rows, status, False)
-
-        def publish(urls):
-            ready = dict((action, 'available') for url in urls for action in by_url.get(url, ()))
-            if ready:
-                reactor.callFromThread(self._apply_provider_refresh, key, rows, ready, False)
-
-        try:
-            results = inspect_lists(rows, workers=2, budget=42, on_available=publish)
-        except Exception as error:
-            print('[AIO Panel] catalogue verification:', error)
-            results = {}
-        status = dict((action, results.get(action.split(':', 1)[1], 'unavailable'))
-                      for action in status)
-        reactor.callFromThread(self._apply_provider_refresh, key, rows, status, True)
+        _scan_channel_provider(key, loader, previous, self._apply_provider_refresh)
 
     def _apply_provider_refresh(self, key, rows, status, done):
         if self._closed:
             return
-        if done:
-            self._catalogue_pending.discard(key)
-        data = self.fetched_data_cache
-        data[key] = rows
-        current_actions = set(action for name, action in data['repo_lists'] + data['s4a_lists_full'])
-        statuses = dict((action, value) for action, value in data['channel_status'].items()
-                        if action in current_actions)
-        statuses.update(status)
-        data['channel_status'] = statuses
-        data['channel_loading'] = bool(self._catalogue_pending)
-        self._redraw_preserving_selection()
+        if _merge_channel_refresh(self.fetched_data_cache, self._catalogue_pending,
+                                  key, rows, status, done):
+            self._redraw_preserving_selection()
 
     def _refresh_optional_data(self):
         from Plugins.SystemPlugins.PanelAIO.core.feed_inventory import skin_packages
@@ -5308,7 +5363,7 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.2-r8':
+            if _read_local_version('') == '18.2.2-r9':
                 label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
@@ -5663,9 +5718,9 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r8':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r8.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r8.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.2-r9':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r9.' if pl else
+                                'Rollback is available only from Beta 18.2.2-r9.', MessageBox.TYPE_INFO)
             return
         text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
@@ -5676,7 +5731,7 @@ class PanelAIO(Screen):
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r8'):
+                or _read_local_version('') != '18.2.2-r9'):
             return
         self._self_update_running = True
         title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
@@ -5908,6 +5963,8 @@ class PanelAIO(Screen):
 
     def _stop_health_timer(self):
         self._closed = True
+        if self._startup_catalogue:
+            self._startup_catalogue.listener = None
         try: self._health_timer.stop()
         except Exception: pass
 

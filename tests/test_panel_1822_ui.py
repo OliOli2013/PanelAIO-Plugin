@@ -11,9 +11,19 @@ def test_intro(runtime, modern, main):
     original_asset = startup._ART
     original_seed = runtime.channel_startup_seed
     original_deps = startup.ModernLoadingScreen._deps_present
-    payload = {'repo_lists': [], 's4a_lists_full': []}
+    original_clock, original_thread = startup._clock, runtime.Thread
+    now, jobs = [0.0], []
+    good = ('AIO Team today', 'archive:https://example.test/good.zip')
+    bad = ('Broken', 'archive:https://example.test/bad.zip')
+
+    class Thread(object):
+        def __init__(self, target, args=()):
+            self.job = (target, args)
+        def start(self):
+            jobs.append(self.job)
 
     def open_start():
+        now[0] = 0.0
         main.open_main(session)
         assert session.last[0] is modern.ModernLoadingScreen
         callback = session.callback
@@ -22,38 +32,84 @@ def test_intro(runtime, modern, main):
         return loading, callback
 
     try:
-        runtime.channel_startup_seed = lambda: payload
+        runtime.Thread = Thread
+        startup._clock = lambda: now[0]
         startup.ModernLoadingScreen._deps_present = lambda self: True
+        runtime.channel_startup_seed = lambda: {
+            'repo_lists': [], 's4a_lists_full': [], 'channel_status': {},
+            'channel_loading': True, 'channel_refresh_pending': True}
         for dims in ((720, 576), (1280, 720), (1920, 1080), (3840, 2160)):
             Geometry.dims = dims
+            count = len(jobs)
             loading, callback = open_start()
+            assert len(jobs) == count + 2
             skin = ET.fromstring(loading.skin)
             assert skin.get('size') == '%d,%d' % dims and skin.get('flags') == 'wfNoBorder'
             assert loading['brand'].instance.path.endswith('aio_panel.png')
             assert not loading['fallback'].visible and not loading['message'].visible
             assert loading['progress'].value_range == (0, 100)
-            assert not hasattr(loading, 'result')
+            assert loading['progress'].value < 100 and not hasattr(loading, 'result')
+            assert '8 s' in loading['phase'].getText()
+            job = loading._job
+            job._apply_provider_refresh('repo_lists', [bad, good], {bad[1]: 'invalid', good[1]: 'checking'}, False)
+            assert '1/2' in loading['phase'].getText()
             timer = loading._timer
-            tick = timer.callback[0]
-            for i in range(29):
-                tick()
-                assert not hasattr(loading, 'result')
-            assert loading['progress'].value == 96
-            tick()
+            for i in range(34):
+                now[0] += 0.08
+                timer.callback[0]()
+            assert loading['progress'].value < 100 and not hasattr(loading, 'result')
+            assert '6 s' in loading['phase'].getText()
+            job._apply_provider_refresh('repo_lists', [bad, good], {good[1]: 'available'}, False)
             assert loading['progress'].value == 100 and not timer.active()
-            assert loading.result == (payload,)
+            data = loading.result[0]
+            assert data['channel_loading'] and data['_startup_catalogue'] is job
+            assert data['channel_status'][bad[1]] == 'invalid' and job.listener is None
             callback(*loading.result)
-            assert session.last[:2] == (modern.ModernPanelAIO, (payload,))
+            assert session.last[:2] == (modern.ModernPanelAIO, (data,))
+            panel = session.activate_last_dialog()
+            assert panel._current_item()[1] == good[1]
+            panel._start_startup_refresh()
+            assert len(jobs) == count + 3  # only optional data, no second catalogue scan
+            job._apply_provider_refresh('repo_lists', [bad, good], {}, True)
+            job._apply_provider_refresh('s4a_lists_full', [], {}, True)
+            assert not panel.fetched_data_cache['channel_loading']
+            panel._stop_health_timer()
+            assert job.listener is None
+
+        # A ready source still leaves time to see the animated title.
+        early, _ = open_start()
+        early._job._apply_provider_refresh('repo_lists', [good], {good[1]: 'available'}, True)
+        assert not hasattr(early, 'result')
+        for _ in range(startup._TICKS):
+            early._tick()
+        assert early.result[0]['channel_status'][good[1]] == 'available'
+
+        unavailable, _ = open_start()
+        unavailable._job._apply_provider_refresh('repo_lists', [bad], {bad[1]: 'invalid'}, True)
+        unavailable._job._apply_provider_refresh('s4a_lists_full', [], {}, True)
+        for _ in range(startup._TICKS):
+            unavailable._tick()
+        assert not unavailable.result[0]['channel_loading']
+        assert unavailable.result[0]['channel_status'][bad[1]] == 'invalid'
+
+        timed, _ = open_start()
+        now[0] += startup._MAX_WAIT
+        timed._tick()
+        assert timed.result[0]['channel_loading']  # scan continues in the panel
+        assert not timed.result[0]['channel_status']
+        assert timed['progress'].value == 100
 
         waiting, callback = open_start()
         waiting['intro_actions'].actions['ok']()
-        assert waiting.result == (payload,)
+        assert waiting.result[0]['_startup_catalogue'] is not None
         callback(*waiting.result)
-        assert session.last[:2] == (modern.ModernPanelAIO, (payload,))
+        assert session.last[0] is modern.ModernPanelAIO
 
         aborted, callback = open_start()
+        aborted_job = aborted._job
         aborted['intro_actions'].actions['cancel']()
-        aborted._open_panel_safe(payload)
+        aborted_job._apply_provider_refresh('repo_lists', [good], {good[1]: 'available'}, True)
+        assert aborted_job.listener is None
         assert aborted.result == (None,)
         callback(*aborted.result)
         assert session.last[0] is modern.ModernLoadingScreen
@@ -62,15 +118,18 @@ def test_intro(runtime, modern, main):
         missing, callback = open_start()
         assert missing['fallback'].visible and missing._timer is not None
         missing['intro_actions'].actions['ok']()
-        assert missing.result == (payload,)
+        assert missing.result[0]['channel_loading']
 
         setting.value = False
+        count = len(jobs)
         disabled, callback = open_start()
         assert disabled._timer is None and not disabled._intro_active
         assert ET.fromstring(disabled.skin).find("widget[@name='brand']") is None
-        assert disabled.result == (payload,)
+        assert 'channel_refresh_pending' in disabled.result[0] and len(jobs) == count
     finally:
         startup._ART = original_asset
+        startup._clock = original_clock
+        runtime.Thread = original_thread
         runtime.channel_startup_seed = original_seed
         startup.ModernLoadingScreen._deps_present = original_deps
         setting.value = True
@@ -256,6 +315,7 @@ def main():
     assert runtime._self_update_version_key('18.2.2-r3') < runtime._self_update_version_key('18.2.2-r4')
     assert runtime._self_update_version_key('18.2.2-r5') < runtime._self_update_version_key('18.2.2-r6')
     assert runtime._self_update_version_key('18.2.2-r7') < runtime._self_update_version_key('18.2.2-r8')
+    assert runtime._self_update_version_key('18.2.2-r8') < runtime._self_update_version_key('18.2.2-r9')
     koncior = ('Koncior 13Eipv - 2026-12-07',
                's4archive:http://example.test/Koncior.13.12.2026.zip')
     astra = ('AIO Team Astra (2026-12-08)', 'archive:https://example.test/astra.zip')

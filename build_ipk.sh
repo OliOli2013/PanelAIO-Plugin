@@ -1,5 +1,5 @@
 #!/bin/sh
-# AIO Panel 18.2.2-r8 — release builder for GitKraken/Linux.
+# AIO Panel 18.2.2-r9 — release builder for GitKraken/Linux.
 # Creates real OPKG-compatible .ipk and dpkg-compatible .deb packages.
 set -eu
 export PYTHONDONTWRITEBYTECODE=1
@@ -7,7 +7,7 @@ export LC_ALL=C
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1795132800}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VERSION=$(tr -d '\r\n ' < "$ROOT/version.txt")
-[ "$VERSION" = 18.2.2-r8 ] || { echo 'Expected AIO Panel 18.2.2-r8' >&2; exit 1; }
+[ "$VERSION" = 18.2.2-r9 ] || { echo 'Expected AIO Panel 18.2.2-r9' >&2; exit 1; }
 PKG=enigma2-plugin-extensions-panelaio
 OUTDIR="$ROOT/release"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/panelaio18-build.XXXXXX")

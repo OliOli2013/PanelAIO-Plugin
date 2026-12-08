@@ -1,3 +1,8 @@
+18.2.2-r9 (Test/Beta)
+- Weryfikacja list zaczyna się już podczas czołówki; pierwsza poprawna lista kończy czekanie po animacji.
+- Pasek i opis pokazują postęp oraz maksymalny czas do otwarcia. Po 8 s sprawdzanie trwa w tle.
+- OK pomija, EXIT zamyka. Stable, Softcam i zawartość list bez zmian.
+
 18.2.2-r8 (Test/Beta)
 - Sprawdzone listy pojawiają się od razu; weryfikacja zaczyna się od najnowszych wydań w każdym źródle.
 - Ponowna kontrola może pominąć pobranie ZIP tylko po potwierdzeniu przez serwer, że sprawdzony plik się nie zmienił.
