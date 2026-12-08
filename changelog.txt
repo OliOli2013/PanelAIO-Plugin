@@ -1,3 +1,12 @@
+AIO Panel 18.2.3 Stable
+- Czołówka startowa. Pełnoekranowe intro pokazuje postęp sprawdzania list. Menu przygotowuje się pod czołówką i przejmuje ekran bez powrotu do obrazu TV po drodze. OK pomija czołówkę, EXIT zamyka. Czołówkę można wyłączyć w AIO / Aktualizacje.
+- Listy kanałów. Najnowsze wydania są sprawdzane najpierw i wyświetlane według daty z katalogu, a nie nazwy ZIP. Każda lista pojawia się po weryfikacji. Uszkodzone i niezweryfikowane archiwa nie są wyświetlane. Przy wolnym źródle Panel po maksymalnie 8 sekundach przechodzi do menu i kontynuuje sprawdzanie w tle.
+- INFO przy listach. Pełna nazwa, data wydania i autor, jeśli widnieje w katalogu. Dla AIO Team także krótki opis zmian z wybranego wydania, jeśli jest dostępny.
+- Softcam / OSCam. Dodano OSCam Master Zeroconf z feedu tunera. Przy nim oraz przy NCam Panel pokazuje numer wydania dostępnego w danym systemie, zamiast ogólnej etykiety „najnowszy”.
+- Moje projekty. INFO pokazuje status, dostępne wydanie i zgodność NeoRadio, PiconUpdatera oraz E2 Doctor.
+- Raport po nieudanej instalacji. Można go przejrzeć i zapisać lokalnie. Panel nie wysyła raportu automatycznie.
+- Powrót do poprzedniego Stable. Z menu można ręcznie przywrócić 18.2.1. Powrót zmienia tylko pakiet AIO Panel.
+
 AIO Panel 18.2.1
 • Nowe okno pod klawiszem INFO. EXIT wraca do tej samej pozycji. Obsługa błędów dekodowania i niedostępnych zdjęć.
 • Galeria offline obejmuje skórki z dalszych stron feedu. INFO powiększa zdjęcie. Przy skórce bez znanej grafiki można poszukać podglądu w pakiecie odbiornika.

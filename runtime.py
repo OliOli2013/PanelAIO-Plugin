@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.1
+Wersja 18.2.3
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -26,7 +26,7 @@ import tempfile
 import inspect
 import hashlib
 import base64
-from threading import Thread, Timer
+from threading import Lock, Thread, Timer
 from twisted.internet import reactor
 
 # Wykrywanie wersji Pythona
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.1")
+VER = _read_local_version("18.2.3")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -496,7 +496,7 @@ CUSTOM_UPDATES_MANIFEST_REMOTE = "https://raw.githubusercontent.com/OliOli2013/P
 
 DATE = str(datetime.date.today())
 # Stopka dynamiczna zależna od Pythona
-FOOT = "AIO {} | stable | {} | AIO Team • Społeczność AIO • QR → | by Paweł Pawełek".format(VER, "Py3" if IS_PY3 else "Py2") 
+FOOT = "AIO {} | test | {} | AIO Team • Społeczność AIO • QR → | by Paweł Pawełek".format(VER, "Py3" if IS_PY3 else "Py2")
 
 # Legenda dla przycisków kolorowych
 LEGEND_PL_COLOR = r"\c00ff0000●\c00ffffff PL \c0000ff00●\c00ffffff EN \c00ffff00●\c00ffffff Restart GUI \c000000ff●\c00ffffff Aktualizuj  CH±: Kategorie  INFO: QR"
@@ -1150,6 +1150,15 @@ def _version_to_tuple(version_value):
         return tuple(int(p) for p in parts)
     except Exception:
         return (0,)
+
+def _self_update_version_key(value):
+    match = re.match(r'^([0-9]+)\.([0-9]+)\.([0-9]+)(?:(~rc|-r)([0-9]+))?$', ensure_unicode(value).strip())
+    if not match:
+        return (0, 0, 0, 0, 0)
+    major, minor, patch, suffix, revision = match.groups()
+    rank = -1 if suffix == '~rc' else (1 if suffix == '-r' else 0)
+    return (int(major), int(minor), int(patch), rank, int(revision or 0))
+
 
 def _command_exists(cmd):
     try:
@@ -2067,7 +2076,8 @@ SOFTCAM_AND_PLUGINS_PL = [
     ("📥 Softcam - Instalator", "CMD:INSTALL_SOFTCAM_SCRIPT"),
     ("📥 OSCam-Emu - Instalator i aktywacja", "CMD:INSTALL_BEST_OSCAM"),
     ("📥 Oscam Levi45", "CMD:INSTALL_LEVI45_OSCAM"),
-    ("📥 NCam (Feed - najnowszy)", "CMD:INSTALL_NCAM_FEED"),
+    ("📥 OSCam Master Zeroconf", "CMD:INSTALL_OSCAM_MASTER_ZEROCONF"),
+    ("📥 NCam (feed)", "CMD:INSTALL_NCAM_FEED"),
     (r"\c00FFD200--- Wtyczki Online ---\c00ffffff", "SEPARATOR"),
     ("📺 XStreamity - Instalator", "opkg:enigma2-plugin-extensions-xstreamity"),
     ("📺 IPTV Dream - Instalator", "CMD:INSTALL_IPTV_DREAM"),
@@ -2120,7 +2130,8 @@ SOFTCAM_AND_PLUGINS_EN = [
     ("📥 Softcam - Installer", "CMD:INSTALL_SOFTCAM_SCRIPT"),
     ("📥 OSCam-Emu - Install and activate", "CMD:INSTALL_BEST_OSCAM"),
     ("📥 Oscam Levi45", "CMD:INSTALL_LEVI45_OSCAM"),
-    ("📥 NCam (Feed - latest)", "CMD:INSTALL_NCAM_FEED"),
+    ("📥 OSCam Master Zeroconf", "CMD:INSTALL_OSCAM_MASTER_ZEROCONF"),
+    ("📥 NCam (feed)", "CMD:INSTALL_NCAM_FEED"),
     (r"\c00FFD200--- Online Plugins ---\c00ffffff", "SEPARATOR"),
     ("📺 XStreamity - Installer", "opkg:enigma2-plugin-extensions-xstreamity"),
     ("📺 IPTV Dream - Installer", "CMD:INSTALL_IPTV_DREAM"),
@@ -2360,7 +2371,9 @@ def _make_date_key(year, month=0, day=0):
 
 
 def _extract_channel_date_key(name, action=""):
-    text = ensure_unicode(name) + u" " + ensure_unicode(action)
+    # The visible title carries the release date from repo/S4a metadata.
+    # Archive names and URLs can contain unrelated or future dates.
+    text = ensure_unicode(name)
     text = text.replace(u"_", u"-")
     keys = []
     # YYYY-MM-DD / YYYY.MM.DD / YYYY MM DD
@@ -2524,27 +2537,39 @@ def _prepare_channel_lists_v1201(repo_lists, s4a_lists_full):
 
 # === FUNKCJE ŁADOWANIA DANYCH (GLOBALNE) ===
 
-def _get_lists_from_repo_sync():
+def _get_lists_from_repo_sync(cache_only=False):
     manifest_url = "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Lists/main/manifest.json"
     tmp_json_path = os.path.join(PLUGIN_TMP_PATH, 'manifest.json')
     cache_json_path = os.path.join(PLUGIN_TMP_PATH, 'manifest_cache.json')
+    persistent_cache = '/etc/enigma2/.panelaio_manifest.cache'
     prepare_tmp_dir()
 
     payload = None
-    if _download_url_to_file(manifest_url, tmp_json_path, timeout=20, tries=3, allow_insecure_fallback=True):
+    if not cache_only and _download_url_to_file(manifest_url, tmp_json_path, timeout=10, tries=2, allow_insecure_fallback=True):
         payload = _load_json_from_file(tmp_json_path)
         normalized = _normalize_repo_manifest(payload)
+        if not any(isinstance(item, dict) and isinstance(item.get('url'), (_unicode_type, str))
+                   and item['url'].strip() for item in normalized):
+            normalized = []
         if normalized:
             payload = normalized
-            try:
-                shutil.copyfile(tmp_json_path, cache_json_path)
-            except Exception:
-                pass
+            for path in (cache_json_path, persistent_cache):
+                try:
+                    _atomic_write(path, json.dumps(normalized, ensure_ascii=True))
+                except Exception:
+                    pass
         else:
             payload = None
 
     if payload is None:
-        payload = _normalize_repo_manifest(_load_json_from_file(cache_json_path))
+        for path in (cache_json_path, persistent_cache):
+            try:
+                if 0 < os.path.getsize(path) <= 2 * 1024 * 1024:
+                    payload = _normalize_repo_manifest(_load_json_from_file(path))
+                    if payload:
+                        break
+            except OSError:
+                pass
         if payload:
             print('[AIO Panel] Using cached channel-list manifest.')
 
@@ -2552,6 +2577,7 @@ def _get_lists_from_repo_sync():
         print('[AIO Panel] Repo data error: manifest unavailable or invalid.')
         return []
 
+    from Plugins.SystemPlugins.PanelAIO.core import channel_info
     lists_menu = []
     for item in payload:
         try:
@@ -2578,6 +2604,8 @@ def _get_lists_from_repo_sync():
                 menu_title = '📡 {} - {} ({})'.format(name, author, version)
                 action = 'archive:{}'.format(url)
                 lists_menu.append((menu_title, action))
+                channel_info.register(menu_title, action, name, author, version,
+                                      item.get('description'), source='PanelAIO-Lists')
         except Exception as e:
             print('[AIO Panel] Pominięto uszkodzony wpis manifestu: {}'.format(e))
     if not lists_menu:
@@ -2684,7 +2712,7 @@ def _s4a_catalog_is_valid(path):
         return False
 
 
-def _get_s4aupdater_lists_dynamic_sync():
+def _get_s4aupdater_lists_dynamic_sync(cache_only=False):
     """Return all dated S4a channel lists; age/Bzyk filtering is applied later."""
     prepare_tmp_dir()
     tmp_list_file = os.path.join(PLUGIN_TMP_PATH, 's4aupdater_list.txt')
@@ -2702,7 +2730,9 @@ def _get_s4aupdater_lists_dynamic_sync():
         'https://s4aupdater.one.pl/s4aupdater_list.txt',
         'http://s4aupdater.one.pl/s4aupdater_list.txt'
     ):
-        if _download_s4a_metadata(source_url, tmp_list_file) and _s4a_catalog_is_valid(tmp_list_file):
+        if cache_only:
+            break
+        if _download_s4a_metadata(source_url, tmp_list_file, timeout=10) and _s4a_catalog_is_valid(tmp_list_file):
             downloaded = True
             break
 
@@ -2766,9 +2796,118 @@ def _get_s4aupdater_lists_dynamic_sync():
         if _is_excluded_channel_list_item(title, action):
             continue
         lists.append((title, action))
+        from Plugins.SystemPlugins.PanelAIO.core import channel_info
+        channel_info.register(title, action, display_name, release=date_info, source='S4aUpdater')
     print('[AIO Panel] S4aUpdater: wczytano {} wpisów przed filtrem daty.'.format(len(lists)))
     return lists
 
+
+def channel_startup_seed():
+    """Build the first screen from local data only, before any network work."""
+    result = {'repo_lists': [], 's4a_lists_full': [], 'channel_status': {},
+              'channel_loading': True, 'channel_refresh_pending': True}
+    for key, loader in (('repo_lists', _get_lists_from_repo_sync),
+                        ('s4a_lists_full', _get_s4aupdater_lists_dynamic_sync)):
+        try:
+            result[key] = loader(cache_only=True)
+        except Exception as error:
+            print('[AIO Panel] local catalogue:', error)
+    for name, action in result['repo_lists'] + result['s4a_lists_full']:
+        if action.startswith(('archive:', 's4archive:')):
+            result['channel_status'][action] = 'checking'
+    return result
+
+
+_CHANNEL_PROVIDER_LOCKS = dict((key, Lock()) for key in ('repo_lists', 's4a_lists_full'))
+
+
+def _merge_channel_refresh(data, pending, key, rows, status, done):
+    before = data['channel_status']
+    has_visible_change = (done or data.get(key) != rows or any(
+        (value == 'available') != (before.get(action) == 'available')
+        for action, value in status.items()))
+    if done:
+        pending.discard(key)
+    data[key] = rows
+    current_actions = set(action for name, action in data['repo_lists'] + data['s4a_lists_full'])
+    statuses = dict((action, value) for action, value in data['channel_status'].items()
+                    if action in current_actions)
+    statuses.update(status)
+    data['channel_status'] = statuses
+    data['channel_loading'] = bool(pending)
+    return has_visible_change
+
+
+def _channel_loaders():
+    return (('repo_lists', _get_lists_from_repo_sync),
+            ('s4a_lists_full', _get_s4aupdater_lists_dynamic_sync))
+
+
+class ChannelCatalogueRefresh(object):
+    """One catalogue job shared by the intro and the panel, on the GUI reactor."""
+    def __init__(self, data):
+        self.data = data
+        self.listener = None
+        self.progress_notifications = True
+        self.pending = set(key for key, _ in _channel_loaders())
+        self.started = False
+
+    def start(self):
+        if self.started:
+            return
+        self.started = True
+        self.data.pop('channel_refresh_pending', None)
+        for key, loader in _channel_loaders():
+            previous = tuple(self.data.get(key, ()))
+            thread = Thread(target=_scan_channel_provider,
+                            args=(key, loader, previous, self._apply_provider_refresh))
+            thread.daemon = True
+            try:
+                thread.start()
+            except Exception:
+                self._apply_provider_refresh(key, [], {}, True)
+
+    def _apply_provider_refresh(self, key, rows, status, done):
+        visible_change = _merge_channel_refresh(self.data, self.pending, key, rows, status, done)
+        listener = self.listener
+        if listener is not None and (visible_change or self.progress_notifications):
+            listener()
+
+
+def _scan_channel_provider(key, loader, previous, apply):
+    from Plugins.SystemPlugins.PanelAIO.core.list_health import inspect_lists
+    try:
+        with _CHANNEL_PROVIDER_LOCKS[key]:
+            rows = loader() or list(previous)
+    except Exception as error:
+        print('[AIO Panel] catalogue refresh:', error)
+        rows = list(previous)
+    rows = [item for item in rows
+            if not _is_excluded_channel_list_item(item[0], item[1])
+            and _channel_item_is_recent(item, source='repo' if key == 'repo_lists' else 's4a')]
+    # Check the latest releases first; the displayed order remains the
+    # normal catalogue sort, independent of which HTTP request finishes first.
+    rows.sort(key=lambda item: _extract_channel_date_key(item[0]), reverse=True)
+    status = dict((item[1], 'checking') for item in rows
+                  if item[1].startswith(('archive:', 's4archive:')))
+    by_url = {}
+    for action in status:
+        by_url.setdefault(action.split(':', 1)[1], []).append(action)
+    reactor.callFromThread(apply, key, rows, status, False)
+
+    def publish(checked):
+        ready = dict((action, state) for url, state in checked.items() for action in by_url.get(url, ()))
+        if ready:
+            reactor.callFromThread(apply, key, rows, ready, False)
+
+    try:
+        results = inspect_lists(rows, workers=2, budget=42, on_checked=publish)
+    except Exception as error:
+        print('[AIO Panel] catalogue verification:', error)
+        results = {}
+    status = dict((action, results.get(action.split(':', 1)[1], 'unavailable'))
+                  for action in status)
+    reactor.callFromThread(apply, key, rows, status, True)
 
 def _get_best_oscam_version_info_sync():
     """Show version offered by active receiver feed (not a hardcoded revision).
@@ -3181,6 +3320,7 @@ class AIOLoadingScreen(Screen):
         thread.start()
 
     def _background_data_loader(self):
+        from Plugins.SystemPlugins.PanelAIO.core.softcam_feed import feed_candidates
         repo_lists, s4a_lists_full, best_oscam_version, local_oscam_version, levi45_version = [], [], 'N/A', 'Online', 'Online'
         try: repo_lists = _get_lists_from_repo_sync()
         except Exception as exc: print('[AIO Panel] repo list load:', exc)
@@ -3202,7 +3342,11 @@ class AIOLoadingScreen(Screen):
         except Exception as exc: print('[AIO Panel] local OSCam version:', exc)
         try: levi45_version = _get_levi45_available_version_sync()
         except Exception as exc: print('[AIO Panel] Levi45 GitHub version:', exc)
-        self.fetched_data_cache = {'repo_lists': repo_lists, 's4a_lists_full': s4a_lists_full, 'best_oscam_version': best_oscam_version, 'local_oscam_version': local_oscam_version, 'levi45_version': levi45_version, 'available_skins': available_skins}
+        try: cams = feed_candidates()
+        except Exception as exc:
+            print('[AIO Panel] receiver feed:', exc)
+            cams = {}
+        self.fetched_data_cache = {'repo_lists': repo_lists, 's4a_lists_full': s4a_lists_full, 'best_oscam_version': best_oscam_version, 'local_oscam_version': local_oscam_version, 'levi45_version': levi45_version, 'available_skins': available_skins, 'softcam_feed': cams}
         reactor.callFromThread(self._on_data_loaded)
 
     def _open_panel_safe(self, fetched_data=None):
@@ -3411,6 +3555,38 @@ class AIOTextViewerScreen(Screen):
                 self["text"].pageDown()
         except Exception:
             pass
+
+
+class AIOInstallReportScreen(AIOTextViewerScreen):
+    def __init__(self, session, report, lang, output_directory):
+        self.lang = lang
+        self.report = report
+        self._output_directory = output_directory
+        self._saved_report = None
+        pl = lang == 'PL'
+        title = 'Nieudana instalacja' if pl else 'Installation failed'
+        help_text = ('Zielony: zapisz raport • EXIT: wróć' if pl else
+                     'Green: save report • EXIT: back')
+        AIOTextViewerScreen.__init__(self, session, title, ensure_str(report), help_text)
+        self['save_actions'] = ActionMap(['ColorActions'], {'green': self._save_report}, -1)
+
+    def _save_report(self):
+        from Plugins.SystemPlugins.PanelAIO.core import install_report
+        pl = self.lang == 'PL'
+        try:
+            if not self._saved_report:
+                directory = self._output_directory()
+                try:
+                    self._saved_report = install_report.save(self.report, directory)
+                except (IOError, OSError):
+                    if directory.rstrip('/') == '/tmp':
+                        raise
+                    self._saved_report = install_report.save(self.report, '/tmp')
+            message = ('Zapisano lokalnie:' if pl else 'Saved locally:') + '\n' + self._saved_report
+            show_message_compat(self.session, message, timeout=14)
+        except (IOError, OSError):
+            show_message_compat(self.session, 'Nie udało się zapisać raportu.' if pl else
+                                'Could not save the report.', MessageBox.TYPE_ERROR)
 
 
 class AIOTipPopupScreen(Screen):
@@ -4841,6 +5017,7 @@ class PanelAIO(Screen):
             self.image_type = "vti"
 
         self.fetched_data_cache = fetched_data
+        self._startup_catalogue = fetched_data.pop('_startup_catalogue', None)
         self.update_info = None
         self.update_prompt_shown = False
         self._update_check_running = False
@@ -4915,7 +5092,90 @@ class PanelAIO(Screen):
         
         self.onFirstExecBegin.append(self.post_initial_setup)
         self.onExecBegin.append(self._on_exec_begin)
-        self.set_language(self.lang) 
+        if self.fetched_data_cache.get('channel_refresh_pending') or self._startup_catalogue:
+            self.onShown.append(self._start_startup_refresh)
+        self.set_language(self.lang)
+        if self._startup_catalogue:
+            self._startup_catalogue.progress_notifications = False
+            self._startup_catalogue.listener = self._redraw_preserving_selection
+
+    def _start_startup_refresh(self):
+        if self._closed or getattr(self, '_startup_optional_started', False):
+            return
+        if self.fetched_data_cache.pop('channel_refresh_pending', False):
+            self._catalogue_pending = set(key for key, _ in _channel_loaders())
+            for key, loader in _channel_loaders():
+                previous = tuple(self.fetched_data_cache.get(key, ()))
+                thread = Thread(target=self._refresh_provider, args=(key, loader, previous))
+                thread.daemon = True
+                thread.start()
+        elif not self._startup_catalogue:
+            return
+        self._startup_optional_started = True
+        thread = Thread(target=self._refresh_optional_data)
+        thread.daemon = True
+        thread.start()
+
+    def _refresh_provider(self, key, loader, previous):
+        _scan_channel_provider(key, loader, previous, self._apply_provider_refresh)
+
+    def _apply_provider_refresh(self, key, rows, status, done):
+        if self._closed:
+            return
+        if _merge_channel_refresh(self.fetched_data_cache, self._catalogue_pending,
+                                  key, rows, status, done):
+            self._redraw_preserving_selection()
+
+    def _refresh_optional_data(self):
+        from Plugins.SystemPlugins.PanelAIO.core.feed_inventory import skin_packages
+        from Plugins.SystemPlugins.PanelAIO.core.softcam_feed import feed_candidates
+        try:
+            cams = feed_candidates()
+        except Exception as error:
+            print('[AIO Panel] receiver feed:', error)
+            cams = {}
+        reactor.callFromThread(self._apply_optional_refresh, {'softcam_feed': cams})
+        data = {}
+        for key, loader in (('available_skins', skin_packages),
+                            ('best_oscam_version', _get_best_oscam_version_info_sync),
+                            ('local_oscam_version', _get_local_oscam_version_info_sync),
+                            ('levi45_version', _get_levi45_available_version_sync)):
+            try:
+                data[key] = loader()
+            except Exception as error:
+                print('[AIO Panel] optional catalogue data %s: %s' % (key, error))
+        reactor.callFromThread(self._apply_optional_refresh, data)
+
+    def _apply_optional_refresh(self, data):
+        if not self._closed:
+            self.fetched_data_cache.update(data)
+            self._redraw_preserving_selection()
+
+    def _redraw_preserving_selection(self):
+        title, action = None, None
+        index = self._get_list_index(self['menu'])
+        if self.tabs and 0 <= self.active_tab < len(self.tabs):
+            title, items = self.tabs[self.active_tab]
+            if index is not None and 0 <= index < len(items):
+                # Do not keep selection on a loading notice once the first
+                # actionable row appears above it.
+                if items[index][1] != 'SEPARATOR':
+                    action = items[index][1]
+        focus = self._focus
+        self.set_language(self.lang)
+        updated_index = next((i for i, tab in enumerate(self.tabs) if tab[0] == title), self.active_tab)
+        if updated_index != self.active_tab:
+            self.switch_tab(updated_index)
+        if self.tabs and action is not None:
+            for i, item in enumerate(self.tabs[self.active_tab][1]):
+                if item[1] == action:
+                    widget = self['menu']
+                    move = getattr(widget, 'moveToIndex', None) or getattr(widget, 'setIndex', None)
+                    if move is not None:
+                        move(i)
+                    break
+        self._focus = focus
+        self._apply_focus()
 
     # --- FUNKCJE ZAKŁADEK ---
     def _make_menu(self, role):
@@ -5071,17 +5331,41 @@ class PanelAIO(Screen):
             local_oscam_version = self.fetched_data_cache.get("local_oscam_version", "Online")
             levi45_version = self.fetched_data_cache.get("levi45_version", "Online")
 
-            if not repo_lists:
+            if not repo_lists and 'channel_status' not in self.fetched_data_cache:
                 repo_lists = [(TRANSLATIONS[lang]["loading_error_text"] + " (REPO)", "SEPARATOR")]
             
             # v14.0.1: repo + wszystkie datowane listy S4a z ostatnich 12 miesięcy;
             # Bzyk83 jest wykluczony globalnie, a kolejność pozostaje datowa.
+            channel_status = self.fetched_data_cache.get('channel_status')
+            if channel_status is not None:
+                def verified(rows):
+                    return [(name, action) for name, action in rows
+                            if not action.startswith(('archive:', 's4archive:'))
+                            or channel_status.get(ensure_unicode(action)) == 'available']
+                # Filter before deduplication: an unverified preferred copy must
+                # not hide a different, successfully verified archive.
+                repo_lists, s4a_lists_full = verified(repo_lists), verified(s4a_lists_full)
             final_channel_lists = _prepare_channel_lists_v1201(repo_lists, s4a_lists_full)
+            if channel_status is not None:
+                loading = self.fetched_data_cache.get('channel_loading')
+                if loading or not final_channel_lists:
+                    if lang == 'PL':
+                        notice = ('Sprawdzam listy kanałów…' if loading else 'Brak zweryfikowanych list.')
+                    else:
+                        notice = ('Verifying channel lists…' if loading else 'No verified channel lists.')
+                    final_channel_lists.append((notice, 'SEPARATOR'))
             
             softcam_menu = list(SOFTCAM_AND_PLUGINS_PL if lang == 'PL' else SOFTCAM_AND_PLUGINS_EN)
             tools_menu = list(SYSTEM_TOOLS_PL if lang == 'PL' else SYSTEM_TOOLS_EN)
             tools_menu.insert(0, ('Wygląd panelu' if lang == 'PL' else 'Panel appearance', 'CMD:AIO_APPEARANCE'))
             diag_menu = list(DIAGNOSTICS_PL if lang == 'PL' else DIAGNOSTICS_EN)
+            from Plugins.SystemPlugins.PanelAIO.ui.startup import startup_intro_setting
+            intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
+            diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
+                              'CMD:AIO_STARTUP_INTRO'))
+            if _read_local_version('') == '18.2.3':
+                label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
+                diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
                 try:
                     up_ver = ensure_unicode(self.update_info.get("version", "")).strip()
@@ -5126,6 +5410,17 @@ class PanelAIO(Screen):
                     feed_ver = best_oscam_version or 'Auto'
                     label = ('📥 OSCam-Emu (feed tunera) — %s' if lang == 'PL' else '📥 OSCam-Emu (receiver feed) — %s')
                     softcam_menu[i] = (label % feed_ver, action)
+                elif action in ("CMD:INSTALL_OSCAM_MASTER_ZEROCONF", "CMD:INSTALL_NCAM_FEED"):
+                    kind, title = self._softcam_feed_entry(action)
+                    feeds = self.fetched_data_cache.get('softcam_feed')
+                    candidate = (feeds or {}).get(kind)
+                    if candidate:
+                        status = ensure_unicode(candidate.get('display_version') or '')
+                    elif feeds is None:
+                        status = u'Sprawdzam feed…' if lang == 'PL' else u'Checking feed…'
+                    else:
+                        status = u'Brak w indeksie feedu' if lang == 'PL' else u'Not in feed index'
+                    softcam_menu[i] = (u'📥 %s — %s' % (title, status), action)
                 elif action == "CMD:INSTALL_LEVI45_OSCAM":
                     source_ver = levi45_version or 'Online'
                     label = ('📥 OSCam Levi45 (GitHub) — %s' if lang == 'PL' else '📥 OSCam Levi45 (GitHub) — %s')
@@ -5151,7 +5446,10 @@ class PanelAIO(Screen):
 
             if IS_PY2:
                 from Plugins.SystemPlugins.PanelAIO.data.navigation import needs_python3
-                tabs = [(label, [(name, action) for name, action in items if not needs_python3(action)]) for label, items in tabs]
+                from Plugins.SystemPlugins.PanelAIO.core.project_status import project_for_action
+                tabs = [(label, [(name, action) for name, action in items
+                                if not needs_python3(action) or project_for_action(action)])
+                        for label, items in tabs]
             tabs = [(ensure_str(label), [(ensure_str(name), ensure_str(action)) for name, action in items]) for label, items in tabs]
             self._set_sidebar_tabs(tabs)
             self.switch_tab(self.active_tab)
@@ -5416,6 +5714,66 @@ class PanelAIO(Screen):
             _log_exception('update channel save', exc)
             show_message_compat(self.sess, ('Nie udało się zapisać kanału aktualizacji.' if self.lang == 'PL' else 'Could not save update channel.'), MessageBox.TYPE_ERROR, timeout=8)
 
+    def _offer_stable_rollback(self):
+        if getattr(self, '_closed', True) or self._self_update_running:
+            return
+        pl = self.lang == 'PL'
+        if _read_local_version('') != '18.2.3':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.3.' if pl else
+                                'Rollback is available only from AIO Panel 18.2.3.', MessageBox.TYPE_INFO)
+            return
+        text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
+                'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
+                'Restore AIO Panel Stable 18.2.1?\n\nOnly the AIO Panel package will change. '
+                'Restart the GUI manually after a successful install.')
+        _safe_messagebox_open_now(self.sess, text, MessageBox.TYPE_YESNO, timeout=0,
+                                  on_close=self._do_stable_rollback, default=False)
+
+    def _do_stable_rollback(self, confirmed):
+        if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
+                or _read_local_version('') != '18.2.3'):
+            return
+        self._self_update_running = True
+        title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
+        script = os.path.join(PLUGIN_PATH, 'installer.sh')
+
+        def finished(result):
+            self._self_update_running = False
+            pl = self.lang == 'PL'
+            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.1')
+            settings_saved = False
+            # The installer verifies package metadata and post-install payload.
+            # Do not switch channels on any partial or failed rollback.
+            if verified:
+                try:
+                    channel = config.plugins.panelaio.update_channel
+                    channel.value = 'stable'
+                    channel.save()
+                    if configfile is not None:
+                        configfile.save()
+                        settings_saved = True
+                except Exception as exc:
+                    _log_exception('saving stable channel after rollback', exc)
+            if getattr(self, '_closed', True):
+                return
+            if not verified:
+                message = ('Nie potwierdzono powrotu do 18.2.1. Log: /tmp/aio_github_update.log' if pl else
+                           'Rollback to 18.2.1 not verified. Log: /tmp/aio_github_update.log')
+                show_message_compat(self.sess, message, MessageBox.TYPE_ERROR, timeout=16)
+                return
+            self.update_info = None
+            self.set_language(self.lang)
+            if settings_saved:
+                message = ('Przywrócono 18.2.1 i kanał Stable. Uruchom ponownie GUI.' if pl else
+                           'Restored 18.2.1 and the Stable channel. Restart the GUI.')
+            else:
+                message = ('Przywrócono 18.2.1. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
+                           'Restored 18.2.1. After restarting the GUI, select the Stable channel manually.')
+            show_message_compat(self.sess, message, MessageBox.TYPE_INFO, timeout=16)
+
+        run_command_in_background(self.sess, title, ['/bin/sh %s rollback' % _safe_shell_arg(script)],
+                                  callback_on_finish=finished)
+
     def _update_channel_urls(self):
         channel = self._get_update_channel()
         branch = 'test' if channel == 'test' else 'main'
@@ -5605,6 +5963,8 @@ class PanelAIO(Screen):
 
     def _stop_health_timer(self):
         self._closed = True
+        if self._startup_catalogue:
+            self._startup_catalogue.listener = None
         try: self._health_timer.stop()
         except Exception: pass
 
@@ -5690,7 +6050,7 @@ class PanelAIO(Screen):
             name, action = items[idx]
         except Exception:
             return
-        if action == "SEPARATOR":
+        if action == "SEPARATOR" or not self._catalogue_install_allowed(action):
             return
 
         if self.image_type in ["hyperion", "vti"] and action == "CMD:MANAGE_DVBAPI":
@@ -5830,7 +6190,7 @@ class PanelAIO(Screen):
                 remote = ensure_unicode(_fetch_text_url(urls['version'], timeout=10, tries=2)).strip()
                 if not re.match(r'^[0-9]+(?:\.[0-9]+){2}(?:-r[0-9]+)?$', remote):
                     raise ValueError('Invalid version response')
-                if _version_to_tuple(remote) > _version_to_tuple(_read_local_version(VER)):
+                if _self_update_version_key(remote) > _self_update_version_key(_read_local_version(VER)):
                     changelog = ensure_unicode(_fetch_text_url(urls['changelog'], timeout=10, tries=1)).strip()[:2500]
             except Exception as exc:
                 error = ensure_unicode(exc)
@@ -5852,13 +6212,14 @@ class PanelAIO(Screen):
                 show_message_compat(self.sess, TRANSLATIONS[self.lang]["update_check_error"], MessageBox.TYPE_ERROR)
             return
         local = _read_local_version(VER)
-        if _version_to_tuple(remote) > _version_to_tuple(local):
+        if _self_update_version_key(remote) > _self_update_version_key(local):
             self._set_update_available_ui(remote, changelog)
             if manual:
                 self.show_detected_update_prompt()
         else:
-            self.update_info = None
-            self.set_language(self.lang)
+            if self.update_info is not None:
+                self.update_info = None
+                self._redraw_preserving_selection()
             if manual:
                 show_message_compat(self.sess, TRANSLATIONS[self.lang]["already_latest"].format(ver=local), MessageBox.TYPE_INFO)
 
@@ -5883,7 +6244,7 @@ class PanelAIO(Screen):
         except Exception:
             pass
         try:
-            self.set_language(self.lang)
+            self._redraw_preserving_selection()
         except Exception as e:
             print("[AIO Panel] Update UI refresh error:", e)
 
@@ -6085,6 +6446,24 @@ class PanelAIO(Screen):
             return "opkg update && (opkg install enigma2-plugin-extensions-estalker || opkg install enigma2-plugin-extensions-e-stralker || opkg install enigma2-plugin-extensions-e-stalker)"
         return None
 
+    def _installation_callback(self, action='', operation='', status_path=None):
+        def finished(result):
+            if getattr(self, '_closed', False):
+                return
+            if _normalize_action_result(result).get('success'):
+                return self._show_action_result(result)
+            from Plugins.SystemPlugins.PanelAIO.core import install_report
+            try:
+                report = install_report.build(result, action=action, operation=operation,
+                                              status_path=status_path, panel_version=VER,
+                                              image_type=self.image_type, lang=self.lang)
+                AIO_LOGGER.warning('Installer failed; sanitized local report offered.')
+                self.sess.open(AIOInstallReportScreen, report, self.lang, self._get_report_output_path)
+            except Exception:
+                show_message_compat(self.sess, 'Instalacja nie powiodła się.' if self.lang == 'PL' else
+                                    'Installation failed.', MessageBox.TYPE_ERROR)
+        return finished
+
     def _show_action_result(self, result):
         normalized = _normalize_action_result(result)
         try:
@@ -6122,7 +6501,29 @@ class PanelAIO(Screen):
         run_command_in_background(self.sess, title, [command], callback_on_finish=done)
 
     # --- GŁÓWNY WYKONAWCA AKCJI ---
+    def _catalogue_install_allowed(self, action):
+        if (action.startswith(('archive:', 's4archive:'))
+                and 'channel_status' in self.fetched_data_cache):
+            state = self.fetched_data_cache['channel_status'].get(ensure_unicode(action), 'unavailable')
+            if state != 'available':
+                from Plugins.SystemPlugins.PanelAIO.core.channel_info import status_label
+                note = (u'\nNie można teraz zainstalować tej listy.' if self.lang == 'PL' else
+                        u'\nThis channel list cannot be installed now.')
+                show_message_compat(self.sess, ensure_str(ensure_unicode(status_label(state, self.lang)) + note),
+                                    MessageBox.TYPE_INFO, timeout=7)
+                return False
+        return True
+
     def execute_action(self, name, action):
+        if not self._catalogue_install_allowed(action):
+            return
+        from Plugins.SystemPlugins.PanelAIO.core import project_status
+        if project_status.project_for_action(action):
+            state = project_status.local_project_status(action)
+            if state['state'] == 'incompatible':
+                text = project_status.status_details(state, self.lang)
+                show_message_compat(self.sess, ensure_str(text), MessageBox.TYPE_INFO)
+                return
         if IS_PY2:
             from Plugins.SystemPlugins.PanelAIO.data.navigation import needs_python3
             if needs_python3(action):
@@ -6145,7 +6546,7 @@ class PanelAIO(Screen):
             except ValueError as exc:
                 show_message_compat(self.sess, ensure_unicode(exc), MessageBox.TYPE_ERROR)
                 return
-            run_command_in_background(self.sess, title, [command], callback_on_finish=self._show_action_result)
+            run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(action=action))
         elif action.startswith('picons:'):
             self._prompt_picon_pack(title)
         elif action.startswith('s4archive:'):
@@ -6188,7 +6589,7 @@ class PanelAIO(Screen):
                 show_message_compat(self.sess, 'Nieprawidłowa nazwa pakietu OPKG.', MessageBox.TYPE_ERROR)
                 return
             command = 'opkg update && opkg install ' + ' '.join(_safe_shell_arg(item) for item in packages)
-            run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+            run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(action=action))
         elif action.startswith('remote_script_bash:') or action.startswith('remote_script:'):
             if IS_PY2 and ('OliOli2013/E2-Doctor-Plugin/' in action or 'OliOli2013/OpenCamView-Plugin/' in action):
                 show_message_compat(self.sess, ('Ta wtyczka wymaga Python 3.' if self.lang == 'PL' else 'This plugin requires Python 3.'), MessageBox.TYPE_ERROR)
@@ -6208,7 +6609,7 @@ class PanelAIO(Screen):
                 _safe_shell_arg(os.path.join(PLUGIN_PATH, 'run_remote_script_safe.sh')),
                 _safe_shell_arg(url), _safe_shell_arg(status), _safe_shell_arg(shell_bin),
                 (' ' + _safe_shell_arg(script_arg)) if script_arg else '')
-            run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+            run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(action=action, status_path=status))
         elif action.startswith('safe_ipk:'):
             spec = action.split(':', 1)[1]
             parts = spec.split('|', 1)
@@ -6219,7 +6620,7 @@ class PanelAIO(Screen):
                 return
             status = os.path.join(PLUGIN_TMP_PATH, 'ipk_action_%s_%s.status' % (os.getpid(), int(time.time() * 1000)))
             command = '/bin/sh %s %s %s %s' % tuple(_safe_shell_arg(x) for x in (os.path.join(PLUGIN_PATH, 'safe_ipk_install.sh'), url, expected, status))
-            run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+            run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(action=action, status_path=status))
         elif action.startswith('bash_raw:'):
             # Compatibility only for old cached menu data; raw shell is translated through a strict allowlist.
             self._run_safe_legacy_action(title, action.split(':', 1)[1])
@@ -6239,26 +6640,36 @@ class PanelAIO(Screen):
                 if not command:
                     show_message_compat(self.sess, 'Nieprawidłowe źródło instalatora.' if self.lang == 'PL' else 'Invalid installer source.', MessageBox.TYPE_ERROR)
                     return
-                run_command_in_background(self.sess, title, [command], callback_on_finish=self._show_action_result)
+                run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(action=action))
             elif key in ('INSTALL_JEDI_GITHUB', 'INSTALL_CHOCHO_GITHUB', 'INSTALL_PHUB'):
                 script = 'install_phub_safe.sh' if key == 'INSTALL_PHUB' else 'install_github_package_safe.sh'
                 args = '' if key == 'INSTALL_PHUB' else (' jedi' if key == 'INSTALL_JEDI_GITHUB' else ' chocho')
                 command = '/bin/sh ' + _safe_shell_arg(os.path.join(PLUGIN_PATH, script)) + args
-                run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+                run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(action=action))
             elif key == 'CHECK_FOR_UPDATES': self.check_for_updates_manual()
             elif key == 'SHOW_PENDING_AIO_UPDATE': self.show_detected_update_prompt()
+            elif key == 'ROLLBACK_AIO_STABLE': self._offer_stable_rollback()
+            elif key == 'AIO_STARTUP_INTRO':
+                from Plugins.SystemPlugins.PanelAIO.ui.startup import startup_intro_setting
+                setting = startup_intro_setting()
+                setting.value = not setting.value
+                setting.save()
+                if configfile is not None:
+                    configfile.save()
+                self.set_language(self.lang)
             elif key == 'UPDATE_SATELLITES_XML': run_command_in_background(self.sess, title, ['/bin/sh ' + _safe_shell_arg(os.path.join(PLUGIN_PATH, 'update_satellites_xml.sh'))], callback_on_finish=self.reload_settings_python)
             elif key == 'INSTALL_SERVICEAPP': run_command_in_background(self.sess, title, ['opkg update && opkg install enigma2-plugin-systemplugins-serviceapp exteplayer3 gstplayer && opkg install uchardet --force-reinstall'])
             elif key == 'IPTV_DEPS': self.install_iptv_deps()
             elif key == 'INSTALL_BEST_OSCAM': self.install_best_oscam()
             elif key == 'INSTALL_LEVI45_OSCAM': self.install_levi45_oscam()
             elif key == 'INSTALL_SOFTCAM_SCRIPT': self.install_softcam_script()
-            elif key == 'INSTALL_NCAM_FEED': self.install_ncam_feed()
+            elif key == 'INSTALL_OSCAM_MASTER_ZEROCONF': self._install_receiver_softcam(action)
+            elif key == 'INSTALL_NCAM_FEED': self._install_receiver_softcam(action)
             elif key == 'INSTALL_E2IPLAYER':
                 # Dedicated direct command restored from the tested 14.0.1 fix.
                 # Do not route E2iPlayer through the generic remote-script validator.
                 command = '/bin/sh ' + _safe_shell_arg(os.path.join(PLUGIN_PATH, 'install_e2iplayer.sh'))
-                run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+                run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='e2iplayer'))
             elif key == 'MANAGE_DVBAPI': self.manage_dvbapi()
             elif key == 'UPDATE_DVBAPI_POLAND': self.update_oscam_dvbapi_poland()
             elif key == 'UNINSTALL_MANAGER': self.show_uninstall_manager()
@@ -6298,10 +6709,10 @@ class PanelAIO(Screen):
                     'https://github.com/kiddac/Bouquet_Maker_Xtream/archive/refs/tags/1.76-20260510.tar.gz',
                     'Bouquet_Maker_Xtream-1.76-20260510/BouquetMakerXtream/usr/lib/enigma2/python/Plugins/Extensions/BouquetMakerXtream',
                     '/usr/lib/enigma2/python/Plugins/Extensions/BouquetMakerXtream', status))
-                run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+                run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='bmx', status_path=status))
             elif key == 'INSTALL_ESTALKER_SAFE':
                 command = 'opkg update && (opkg install enigma2-plugin-extensions-estalker || opkg install enigma2-plugin-extensions-e-stralker || opkg install enigma2-plugin-extensions-e-stalker)'
-                run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+                run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='estalker'))
 
     # --- FUNKCJE INSTALACYJNE I POMOCNICZE ---
     
@@ -7397,10 +7808,33 @@ class PanelAIO(Screen):
         raw = "wget -q https://raw.githubusercontent.com/levi-45/Levi45Emulator/main/installer.sh -O - | /bin/sh"
         self._run_safe_legacy_action(title, raw)
 
-    def install_ncam_feed(self):
-        title = "NCam (Feed - najnowszy)" if self.lang == 'PL' else "NCam (Feed - latest)"
-        cmd = "opkg update && (opkg install --force-reinstall ncam || opkg install --force-reinstall softcam-ncam || opkg install --force-reinstall enigma2-plugin-softcams-ncam || opkg install --force-reinstall enigma2-plugin-softcams-ncam-emu)"
-        self._open_console_install_action(title, [cmd])
+    def _softcam_feed_entry(self, action):
+        if action == 'CMD:INSTALL_OSCAM_MASTER_ZEROCONF':
+            return 'oscam_master_zeroconf', u'OSCam Master Zeroconf'
+        return 'ncam', u'NCam (feed)'
+
+    def _install_receiver_softcam(self, action):
+        kind, label = self._softcam_feed_entry(action)
+        feeds = self.fetched_data_cache.get('softcam_feed')
+        candidate = (feeds or {}).get(kind) or {}
+        package = candidate.get('package', '')
+        version = candidate.get('version', '')
+        manager = candidate.get('manager')
+        from Plugins.SystemPlugins.PanelAIO.core.softcam_feed import PACKAGES, valid_version
+        if (package not in dict(PACKAGES).get(kind, ()) or not valid_version(version)
+                or manager not in ('opkg', 'apt')):
+            if self.lang == 'PL':
+                text = (u'Trwa sprawdzanie feedu tunera. Spróbuj za chwilę.' if feeds is None else
+                        u'Brak potwierdzonego pakietu w indeksie feedu tunera. Odśwież feed i otwórz Panel ponownie.')
+            else:
+                text = (u'Checking the receiver feed. Try again shortly.' if feeds is None else
+                        u'No verified package in the receiver feed index. Refresh the feed and reopen the Panel.')
+            show_message_compat(self.sess, ensure_str(text), MessageBox.TYPE_INFO, timeout=9)
+            return
+        command = 'opkg install ' if manager == 'opkg' else 'apt-get -y install '
+        command += _safe_shell_arg('%s=%s' % (package, version))
+        title = u'%s — %s' % (label, ensure_unicode(candidate.get('display_version') or version))
+        self._open_console_install_action(ensure_str(title), [command])
     def install_iptv_dream_simplified(self):
         # Dedicated compatibility installer: some Enigma2 images have incomplete CA bundles.
         # Keep the requested --no-check-certificate behaviour, but download to /tmp first.
@@ -7408,7 +7842,7 @@ class PanelAIO(Screen):
         status = os.path.join(PLUGIN_TMP_PATH, 'iptv_dream_%s.status' % int(time.time() * 1000))
         script = os.path.join(PLUGIN_PATH, 'install_iptv_dream_safe.sh')
         command = '/bin/sh %s %s' % (_safe_shell_arg(script), _safe_shell_arg(status))
-        run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+        run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='iptvdream', status_path=status))
 
     def install_s4aupdater_safe(self):
         # s4aupdater.one.pl publishes the official installer only over legacy HTTP.
@@ -7418,7 +7852,7 @@ class PanelAIO(Screen):
         status = os.path.join(PLUGIN_TMP_PATH, 's4aupdater_%s.status' % int(time.time() * 1000))
         script = os.path.join(PLUGIN_PATH, 'install_s4aupdater_safe.sh')
         command = '/bin/sh %s %s' % (_safe_shell_arg(script), _safe_shell_arg(status))
-        run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+        run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='s4aupdater', status_path=status))
 
     def install_picon_updater_safe(self):
         # Upstream command requested by the author:
@@ -7428,7 +7862,7 @@ class PanelAIO(Screen):
         status = os.path.join(PLUGIN_TMP_PATH, 'picon_updater_%s.status' % int(time.time() * 1000))
         script = os.path.join(PLUGIN_PATH, 'install_picon_updater_safe.sh')
         command = '/bin/sh %s %s' % (_safe_shell_arg(script), _safe_shell_arg(status))
-        run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+        run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='piconupdater', status_path=status))
 
     def install_myupdater_safe(self):
         # Upstream command requested by the author:
@@ -7438,7 +7872,7 @@ class PanelAIO(Screen):
         status = os.path.join(PLUGIN_TMP_PATH, 'myupdater_%s.status' % int(time.time() * 1000))
         script = os.path.join(PLUGIN_PATH, 'install_myupdater_safe.sh')
         command = '/bin/sh %s %s' % (_safe_shell_arg(script), _safe_shell_arg(status))
-        run_command_in_background(self.sess, title, [command], callback_on_finish=lambda result: self._show_action_result(result))
+        run_command_in_background(self.sess, title, [command], callback_on_finish=self._installation_callback(operation='myupdater', status_path=status))
 
     def install_iptv_deps(self):
         title = "Konfiguracja IPTV - zależności" if self.lang == 'PL' else "IPTV Configuration - dependencies"
