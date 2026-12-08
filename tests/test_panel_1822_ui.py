@@ -144,7 +144,7 @@ def test_catalogue_refresh(runtime, modern):
         runtime.install_archive = lambda *a, **k: installed.append(a)
         session = Session()
         panel = modern.ModernPanelAIO(session, runtime.channel_startup_seed())
-        assert panel._current_item()[1] == cached[1]
+        assert panel._current_item()[1] == 'SEPARATOR'
         panel._start_startup_refresh()
         assert len(threads) == 3 and not callbacks
         panel._start_startup_refresh()
@@ -153,10 +153,14 @@ def test_catalogue_refresh(runtime, modern):
         assert not installed
         for fn, args in threads[:2]:
             fn(*args)
-        assert panel._current_item()[1] == cached[1] and callbacks
+        assert panel._current_item()[1] == 'SEPARATOR' and callbacks
         for fn, args in callbacks:
             fn(*args)
-        assert panel._current_item()[1] == cached[1]
+            # Unavailable and corrupt archives must never appear, not even
+            # while cached sources are being resolved.
+            visible = [a for _, rows in panel.tabs for _, a in rows]
+            assert cached[1] not in visible and bad[1] not in visible
+        assert panel._current_item()[1] == newest[1]
         assert not panel.fetched_data_cache['channel_loading']
         assert panel.fetched_data_cache['channel_status'] == {
             cached[1]: 'unavailable', newest[1]: 'available', bad[1]: 'invalid'}
@@ -182,7 +186,7 @@ def test_catalogue_refresh(runtime, modern):
         empty_panel._catalogue_pending = set(('repo_lists', 's4a_lists_full'))
         empty_panel._apply_provider_refresh('repo_lists', [], {}, True)
         empty_panel._apply_provider_refresh('s4a_lists_full', [], {}, True)
-        assert 'Brak zapisanych list' in empty_panel._current_item()[0]
+        assert 'Brak zweryfikowanych list' in empty_panel._current_item()[0]
     finally:
         (runtime.Thread, runtime.reactor.callFromThread, runtime._get_lists_from_repo_sync,
          runtime._get_s4aupdater_lists_dynamic_sync, list_health.probe, runtime.install_archive) = old
@@ -201,6 +205,7 @@ def main():
     assert runtime._self_update_version_key('18.2.2-r1') < runtime._self_update_version_key('18.2.2-r2')
     assert runtime._self_update_version_key('18.2.2-r2') < runtime._self_update_version_key('18.2.2-r3')
     assert runtime._self_update_version_key('18.2.2-r3') < runtime._self_update_version_key('18.2.2-r4')
+    assert runtime._self_update_version_key('18.2.2-r5') < runtime._self_update_version_key('18.2.2-r6')
     koncior = ('Koncior 13Eipv - 2026-12-07',
                's4archive:http://example.test/Koncior.13.12.2026.zip')
     astra = ('AIO Team Astra (2026-12-08)', 'archive:https://example.test/astra.zip')

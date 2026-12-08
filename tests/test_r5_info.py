@@ -34,7 +34,7 @@ def main():
     panel = modern.ModernPanelAIO(session, {
         'repo_lists': [(title, action)],
         's4a_lists_full': [],
-        'channel_status': {action: 'unavailable'},
+        'channel_status': {action: 'available'},
     })
     for callback in panel.onLayoutFinish:
         callback()
@@ -48,7 +48,7 @@ def main():
     card = session.activate_last_dialog()
     content = runtime.ensure_unicode(card['text'].getText())
     assert content.startswith(name + '\n')
-    for fact in ('Autor: AIO Team', 'Data wydania: 08.12.2026', notes, 'Źródło chwilowo niedostępne'):
+    for fact in ('Autor: AIO Team', 'Data wydania: 08.12.2026', notes, 'Archiwum sprawdzone'):
         assert fact in content, (fact, content)
     assert ElementTree.fromstring(card.skin).find("widget[@name='text']") is not None
     assert 'Archive verified' in channel_info.details(title, action, 'EN', 'available')

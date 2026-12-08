@@ -436,10 +436,7 @@ class ModernPanelAIO(legacy.PanelAIO):
             pass
         items = self.tabs[tab_index][1]
         category = CATEGORY_ICONS.get(legacy.ensure_unicode(self.tabs[tab_index][0]), 'system')
-        statuses = self.fetched_data_cache.get('channel_status', {})
-        marks = {'checking': u'…  ', 'unavailable': u'⚠  ', 'invalid': u'✕  '}
-        rows = [(marks.get(statuses.get(legacy.ensure_unicode(action)), u'') + _strip_leading_symbol(name),
-                 self._row_icon(action, category)) for name, action in items]
+        rows = [(_strip_leading_symbol(name), self._row_icon(action, category)) for name, action in items]
         self['menu'].set_rows(rows, self.show_icons)
         self['menu'].moveToIndex(0)
         self.update_function_description()

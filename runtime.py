@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r5
+Wersja 18.2.2-r6
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r5")
+VER = _read_local_version("18.2.2-r6")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -5252,16 +5252,24 @@ class PanelAIO(Screen):
             
             # v14.0.1: repo + wszystkie datowane listy S4a z ostatnich 12 miesięcy;
             # Bzyk83 jest wykluczony globalnie, a kolejność pozostaje datowa.
+            channel_status = self.fetched_data_cache.get('channel_status')
+            if channel_status is not None:
+                def verified(rows):
+                    return [(name, action) for name, action in rows
+                            if not action.startswith(('archive:', 's4archive:'))
+                            or channel_status.get(ensure_unicode(action)) == 'available']
+                # Filter before deduplication: an unverified preferred copy must
+                # not hide a different, successfully verified archive.
+                repo_lists, s4a_lists_full = verified(repo_lists), verified(s4a_lists_full)
             final_channel_lists = _prepare_channel_lists_v1201(repo_lists, s4a_lists_full)
-            if not final_channel_lists and 'channel_status' in self.fetched_data_cache:
+            if channel_status is not None:
                 loading = self.fetched_data_cache.get('channel_loading')
-                if lang == 'PL':
-                    notice = ('Sprawdzam katalogi list…' if loading else
-                              'Źródła niedostępne. Brak zapisanych list.')
-                else:
-                    notice = ('Checking channel catalogues…' if loading else
-                              'Sources unavailable. No cached channel lists.')
-                final_channel_lists.append((notice, 'SEPARATOR'))
+                if loading or not final_channel_lists:
+                    if lang == 'PL':
+                        notice = ('Sprawdzam listy kanałów…' if loading else 'Brak zweryfikowanych list.')
+                    else:
+                        notice = ('Verifying channel lists…' if loading else 'No verified channel lists.')
+                    final_channel_lists.append((notice, 'SEPARATOR'))
             
             softcam_menu = list(SOFTCAM_AND_PLUGINS_PL if lang == 'PL' else SOFTCAM_AND_PLUGINS_EN)
             tools_menu = list(SYSTEM_TOOLS_PL if lang == 'PL' else SYSTEM_TOOLS_EN)
@@ -5271,7 +5279,7 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.2-r5':
+            if _read_local_version('') == '18.2.2-r6':
                 label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
@@ -5615,9 +5623,9 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r5':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r5.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r5.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.2-r6':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r6.' if pl else
+                                'Rollback is available only from Beta 18.2.2-r6.', MessageBox.TYPE_INFO)
             return
         text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
@@ -5628,7 +5636,7 @@ class PanelAIO(Screen):
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r5'):
+                or _read_local_version('') != '18.2.2-r6'):
             return
         self._self_update_running = True
         title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'

@@ -1,3 +1,7 @@
+18.2.2-r6 (Test/Beta)
+- Katalog wyświetla tylko zweryfikowane archiwa; brak pozycji z krzyżykiem, błędem źródła albo trwającą kontrolą.
+- Szybki start, kolejność list i karty INFO pozostają bez zmian.
+
 18.2.2-r5 (Test/Beta)
 - Szybszy start panelu; katalog list i stan źródeł odświeżają się po otwarciu menu.
 - INFO list: pełna nazwa, autor, data wydania i zmiany AIO Team przypisane do wydania.
