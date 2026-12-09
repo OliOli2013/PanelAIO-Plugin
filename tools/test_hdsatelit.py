@@ -24,7 +24,7 @@ def run(*args, cwd=None):
 
 def test(out):
     out=Path(out).resolve()
-    ipks=sorted(out.glob(PKG+'_*+hds2_all.ipk'))
+    ipks=sorted(out.glob(PKG+'_*+hds2*_all.ipk'))
     ensure(len(ipks)==1, 'Expected exactly one HD Satelit hds2 IPK')
     ipk=ipks[0]
     checksums=(out/'SHA256SUMS.txt').read_text().splitlines()
@@ -40,7 +40,8 @@ def test(out):
             ctrl=archive.extractfile('./control').read().decode()
         ensure('Package: '+PKG+'\n' in ctrl, 'wrong package name')
         edition_version=ipk.name[len(PKG)+1:-len('_all.ipk')]
-        ensure(edition_version.endswith('+hds2') and ('Version: '+edition_version+'\n') in ctrl, 'unexpected edition version')
+        expected_control_version={'18.2.3+hds2-r1': '1:18.2.3+hds2-r1'}.get(edition_version, edition_version)
+        ensure('+hds2' in edition_version and ('Version: '+expected_control_version+'\n') in ctrl, 'unexpected edition version')
         ensure('Maintainer: Paweł Pawełek' in ctrl, 'original author missing')
         ensure('X-AIO-Edition: hdsatelit' in ctrl, 'edition marker missing')
         with tarfile.open(Path(d)/'data.tar.gz') as archive:
@@ -61,7 +62,7 @@ def test(out):
         exec(compile((src/'core/edition_policy.py').read_bytes(),str(src/'core/edition_policy.py'),'exec'),ns)
         for action in ('CMD:INSTALL_SOFTCAMKEY_ONLINE','CMD:INSTALL_FURY_SKIN',
                        'CMD:CHECK_FOR_UPDATES','CMD:SHOW_PENDING_AIO_UPDATE',
-                       'CMD:AIO_UPDATE_CHANNEL','CMD:INSTALL_SOFTCAM_SCRIPT','CMD:INSTALL_JIHAD_SKIN','CMD:INSTALL_ADULT_XXX',
+                       'CMD:AIO_UPDATE_CHANNEL','CMD:ROLLBACK_AIO_STABLE','CMD:INSTALL_SOFTCAM_SCRIPT','CMD:INSTALL_JIHAD_SKIN','CMD:INSTALL_ADULT_XXX',
                        'remote_script:https://example.org/BISS/installer.sh',
                        'opkg:enigma2-plugin-extensions-panelaio'):
             ensure(ns['is_blocked_action'](action),'not blocked: '+action)
@@ -94,7 +95,7 @@ def test(out):
         ensure('if _hds_blocked_action(action):' in runtime, 'GUI execution gate missing')
         ensure('tabs = _hds_filter_tabs(tabs)' in runtime, 'UI filter missing')
         ensure("if kind == 'softcamkey':" in runtime, 'data operation gate missing')
-        ensure("(entry or {}).get('type') != 'opkg'" in runtime, 'custom update gate missing')
+        ensure("if any(marker in str((entry or {}).get(field" in runtime, 'custom update gate missing')
         ensure('HD Satelit feed' in runtime, 'feed update notice missing')
         ensure('CMD:SUPER_SETUP_WIZARD' in runtime, 'SuperKonfigurator missing')
         ensure('CMD:INSTALL_BEST_OSCAM' in runtime, 'OSCam install missing')

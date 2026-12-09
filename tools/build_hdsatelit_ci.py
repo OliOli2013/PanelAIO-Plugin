@@ -25,6 +25,13 @@ import zipfile
 PKG='enigma2-plugin-extensions-panelaio'
 REL='usr/lib/enigma2/python/Plugins/SystemPlugins/PanelAIO'
 REV='hds2'
+# Keep the epoch used by the HD Satelit feed. Older builds remain reproducible.
+FEED_EPOCH_REVISIONS={'18.2.3': ('1', 'r1')}
+
+def edition_versions(version):
+    epoch, revision=FEED_EPOCH_REVISIONS.get(version, ('', ''))
+    filename_version=version+'+'+REV+('-'+revision if revision else '')
+    return filename_version, (epoch+':' if epoch else '')+filename_version
 POLICY='''# -*- coding: utf-8 -*-
 from __future__ import absolute_import
 """Built-in HD Satelit feed edition policy (not user-editable settings)."""
@@ -32,7 +39,7 @@ EDITION = 'hdsatelit'
 BLOCKED = frozenset((
     'CMD:INSTALL_SOFTCAMKEY_ONLINE','CMD:INSTALL_FURY_SKIN',
     'CMD:CHECK_FOR_UPDATES','CMD:SHOW_PENDING_AIO_UPDATE',
-    'CMD:AIO_UPDATE_CHANNEL','CMD:INSTALL_SOFTCAM_SCRIPT',
+    'CMD:AIO_UPDATE_CHANNEL','CMD:INSTALL_SOFTCAM_SCRIPT','CMD:ROLLBACK_AIO_STABLE',
     'CMD:INSTALL_JIHAD_SKIN','CMD:INSTALL_ADULT_XXX',
 ))
 def is_blocked_action(action):
@@ -116,13 +123,18 @@ def harden(root, version):
     edit(root,'runtime.py','            self._set_sidebar_tabs(tabs)\n','            tabs = _hds_filter_tabs(tabs)\n            self._set_sidebar_tabs(tabs)\n')
     edit(root,'runtime.py','        self.setTitle("Panel AIO " + VER)','        self.setTitle("Panel AIO " + VER + " | HD Satelit")')
     edit(root,'runtime.py','        self["title_label"] = Label("AIO Panel " + VER)','        self["title_label"] = Label("AIO Panel " + VER + " | HD Satelit")')
-    edit(root,'runtime.py','FOOT = "AIO {} | stable | {} | AIO Team • Społeczność AIO • QR → | by Paweł Pawełek".format(VER, "Py3" if IS_PY3 else "Py2")',
+    standard_footer=re.findall(r'^FOOT = "AIO \{\} \| (?:stable|test) \| .*$', runtime.read_text(encoding='utf-8'), re.M)
+    chk(len(standard_footer)==1,'nieznany format stopki AIO')
+    edit(root,'runtime.py',standard_footer[0],
          'FOOT = "AIO {} | HD Satelit feed | {} | AIO Team | by Paweł Pawełek".format(VER, "Py3" if IS_PY3 else "Py2")')
     replace_method(root,'_start_update_check',[
         "if manual: show_message_compat(self.sess, ('Aktualizacja AIO Panel przez feed HD Satelit.' if self.lang == 'PL' else 'AIO updates via HD Satelit feed.'), MessageBox.TYPE_INFO)", 'return'])
     replace_method(root,'show_detected_update_prompt',[
         "show_message_compat(self.sess, ('Aktualizacje AIO Panel przez feed HD Satelit.' if self.lang == 'PL' else 'AIO updates via HD Satelit feed.'), MessageBox.TYPE_INFO)",'return'])
     replace_method(root,'_do_update_action',['# Disable direct self-update, even with a stale callback.','return'])
+    if version in FEED_EPOCH_REVISIONS:
+        replace_method(root,'_offer_stable_rollback',['return'])
+        replace_method(root,'_do_stable_rollback',['return'])
     replace_method(root,'show_update_channel_menu',[
         "show_message_compat(self.sess, ('Kanał aktualizacji jest zarządzany przez HD Satelit.' if self.lang == 'PL' else 'Update channel is managed by HD Satelit.'), MessageBox.TYPE_INFO)",'return'])
     inject_method(root,'_update_oscam_data',[
@@ -138,7 +150,7 @@ def harden(root, version):
     edit(root,'core/action_dispatcher.py','def dispatch(panel, key):\n',
          "def dispatch(panel, key):\n    from Plugins.SystemPlugins.PanelAIO.core.edition_policy import is_blocked_action\n    if is_blocked_action('CMD:' + str(key or '')):\n        return False\n")
     edit(root,'runtime.py','    def _run_update(self, answer, entry):\n',
-        "    def _run_update(self, answer, entry):\n        if (entry or {}).get('type') != 'opkg' and any(marker in str((entry or {}).get(field, '')).lower() for field in ('package', 'download_url', 'expected_package_regex', 'name') for marker in ('panelaio', 'panel aio')):\n            show_message_compat(self.session, ('AIO Panel jest aktualizowany przez feed HD Satelit.' if self.lang == 'PL' else 'AIO Panel updates via HD Satelit feed.'), MessageBox.TYPE_INFO)\n            return\n")
+        "    def _run_update(self, answer, entry):\n        if any(marker in str((entry or {}).get(field, '')).lower() for field in ('package', 'download_url', 'expected_package_regex', 'name') for marker in ('panelaio', 'panel aio')):\n            show_message_compat(self.session, ('AIO Panel jest aktualizowany przez feed HD Satelit.' if self.lang == 'PL' else 'AIO Panel updates via HD Satelit feed.'), MessageBox.TYPE_INFO)\n            return\n")
     edit(root,'data/navigation.py',"    return [(pl if lang == 'PL' else en, groups[key]) for key, pl, en in TITLES if groups[key]]",
         "    from Plugins.SystemPlugins.PanelAIO.core.edition_policy import filter_tabs\n    return filter_tabs([(pl if lang == 'PL' else en, groups[key]) for key, pl, en in TITLES if groups[key]])")
     edit(root,'data/menus.py','    return tab_defs\n',
@@ -222,6 +234,23 @@ esac
     chk(s.count(old)==1,'profil walidatora Softcam się zmienił')
     s=s.replace(old,"    if profile == 'mynonpublic-softcam':\n        raise ValueError('HD Satelit: external Softcam feed profile is disabled')")
     p.write_text(s,encoding='utf-8')
+    if version in FEED_EPOCH_REVISIONS:
+        # Keep a remaining manual copy recoverable, as in the earlier HD Satelit upgrade branch.
+        edit(root,'control/postinst',"""# Remove only the obsolete duplicate after the new SystemPlugins copy passed validation.
+if [ -d "$OLD" ] && [ "$OLD" != "$DST" ]; then
+    rm -rf "$OLD" 2>/dev/null || true
+fi
+""","""# Preserve a manual copy outside Enigma2's plugin paths.
+if [ -L "$OLD" ]; then
+    fail "legacy plugin path is a symlink; left untouched: $OLD"
+elif [ -d "$OLD" ] && [ "$OLD" != "$DST" ]; then
+    BACKUPS=/var/backups
+    mkdir -p "$BACKUPS" || fail "cannot create $BACKUPS; legacy copy left in place"
+    BACKUP=$(mktemp -d "$BACKUPS/panelaio-legacy.XXXXXX") || fail "cannot reserve a legacy backup directory"
+    mv "$OLD" "$BACKUP/PanelAIO" || fail "cannot move legacy copy to $BACKUP"
+    printf 'Legacy PanelAIO moved to %s/PanelAIO\\n' "$BACKUP" >> "$LOG"
+fi
+""")
     marker=("AIO Panel HD Satelit edition: no key downloads, BISS tools, external Softcam HTTP feed, Jihad skin or Adult XXX; "
             "AIO updates only via HD Satelit feed.\nOriginal author: Paweł Pawełek | AIO Team\n")
     (root/'EDITION_HDSATELIT.txt').write_text(marker,encoding='utf-8')
@@ -263,10 +292,10 @@ def check_policy(root):
 
 
 def make_archives(root,out,version):
-    edition_ver=version+'+'+REV
+    edition_ver, control_ver=edition_versions(version)
     text=(root/'control/control').read_text(encoding='utf-8')
     chk(text.count('Version: '+version+'\n')==1,'wersja pakietu niezgodna z bazą')
-    (root/'control/control').write_text(text.replace('Version: '+version+'\n','Version: '+edition_ver+'\n',1)+'X-AIO-Edition: hdsatelit\n',encoding='utf-8')
+    (root/'control/control').write_text(text.replace('Version: '+version+'\n','Version: '+control_ver+'\n',1).replace('standard stable Enigma2 toolbox','HD Satelit feed edition')+'X-AIO-Edition: hdsatelit\n',encoding='utf-8')
     for f in list(root.rglob('*.pyc'))+list(root.rglob('*.pyo')):
         f.unlink()
     for d in list(root.rglob('__pycache__')):shutil.rmtree(d)
@@ -287,9 +316,13 @@ def make_archives(root,out,version):
     with tempfile.TemporaryDirectory() as tmpstr:
         tmp=Path(tmpstr)
         control=tmp/'control';shutil.copytree(pkgdir/'DEBIAN',control)
+        def root_owner(info):
+            info.uid=info.gid=0
+            info.uname=info.gname='root'
+            return info
         def tar_folder(source,dst):
             with tarfile.open(dst,'w:gz',format=tarfile.GNU_FORMAT) as tf:
-                tf.add(source,arcname='.',recursive=True)
+                tf.add(source,arcname='.',recursive=True,filter=root_owner)
         tar_folder(control,tmp/'control.tar.gz')
         work=tmp/'data';shutil.copytree(pkgdir/'usr',work/'usr')
         tar_folder(work,tmp/'data.tar.gz')
@@ -306,15 +339,16 @@ def make_archives(root,out,version):
 
 
 def verify_files(out,expected_ver):
+    _, control_ver=edition_versions(expected_ver.split('+',1)[0])
     ipk=out/(PKG+'_'+expected_ver+'_all.ipk')
     deb=out/(PKG+'_'+expected_ver+'_all.deb')
     src=out/'aio-panel-hdsatelit-source.zip'
     for f in (ipk,deb,src):chk(f.is_file(),'brak wyniku '+f.name)
     meta=subprocess.run(['dpkg-deb','--field',str(ipk),'Version'],capture_output=True,text=True,check=True).stdout.strip()
-    chk(meta==expected_ver,'niepoprawna wersja IPK')
+    chk(meta==control_ver,'niepoprawna wersja IPK')
     for f in (ipk,deb):
         c=subprocess.run(['dpkg-deb','--field',str(f),'Version'],capture_output=True,text=True,check=True).stdout.strip()
-        chk(c==expected_ver,'niepoprawna wersja '+f.name)
+        chk(c==control_ver,'niepoprawna wersja '+f.name)
     with tempfile.TemporaryDirectory() as t:
         t=Path(t);subprocess.run(['dpkg-deb','-x',str(ipk),str(t)],check=True)
         check_policy(t/REL)
@@ -331,7 +365,7 @@ def main():
     p.add_argument('--verify-only',action='store_true')
     a=p.parse_args();out=Path(a.out).resolve()
     if a.verify_only:
-        meta=list(out.glob(PKG+'_*+hds2_all.ipk'))
+        meta=list(out.glob(PKG+'_*+hds2*_all.ipk'))
         chk(len(meta)==1,'oczekiwano dokładnie jednego pakietu HDS')
         ver=meta[0].name[len(PKG)+1:-len('_all.ipk')]
         verify_files(out,ver);print('HDS VERIFY OK',ver);return
@@ -351,15 +385,15 @@ def main():
         license_src=source/'LICENSE'
         chk(license_src.is_file(),'brak oryginalnej licencji GPL-3 w źródłach (LICENSE)')
         shutil.copy2(license_src,root/'LICENSE')
-        (root/'BUILD_PROVENANCE.txt').write_text('Upstream standard IPK: '+ipk.name+'\nSHA256: '+hashlib.sha256(ipk.read_bytes()).hexdigest()+'\nHD Satelit edition: '+version+'+hds2\n',encoding='utf-8')
+        (root/'BUILD_PROVENANCE.txt').write_text('Upstream standard IPK: '+ipk.name+'\nSHA256: '+hashlib.sha256(ipk.read_bytes()).hexdigest()+'\nHD Satelit edition: '+edition_versions(version)[1]+'\n',encoding='utf-8')
         harden(root,version)
         check_policy(root)
         result=make_archives(root,work/'dist',version)
-        verify_files(work/'dist',version+'+'+REV)
+        verify_files(work/'dist',edition_versions(version)[0])
         out.mkdir(parents=True,exist_ok=True)
         for item in result+[work/'dist'/'SHA256SUMS.txt']:
             shutil.copy2(item,out/item.name)
-    print('HDS BUILD OK:',version+'+'+REV,'files:',', '.join(p.name for p in result))
+    print('HDS BUILD OK:',edition_versions(version)[1],'files:',', '.join(p.name for p in result))
 if __name__=='__main__':
     try:main()
     except Exception as e:

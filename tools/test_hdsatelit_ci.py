@@ -20,10 +20,16 @@ def collect(root):
 
 def check(out):
     out=Path(out).resolve()
-    ipks=list(out.glob(PKG+'_*+hds2_all.ipk'))
+    ipks=list(out.glob(PKG+'_*+hds2*_all.ipk'))
     ensure(len(ipks)==1,'Expected exactly one IPK (+hds2)')
     ipk=ipks[0];edition=ipk.name[len(PKG)+1:-len('_all.ipk')]
     deb=out/(PKG+'_'+edition+'_all.deb')
+    expected_version={'18.2.3+hds2-r1': '1:18.2.3+hds2-r1'}.get(edition, edition)
+    if edition.startswith('18.2.3+'):
+        ensure(expected_version=='1:18.2.3+hds2-r1','Missing HD Satelit feed epoch/revision')
+        for old in ('1:18.2.1+hds2-r0','1:18.2.1+hds2-r1','18.2.3'):
+            ensure(run('dpkg','--compare-versions',expected_version,'gt',old).returncode==0,
+                   'Version will not upgrade from '+old)
     ensure(deb.is_file(),'DEB missing')
     ensure((out/'aio-panel-hdsatelit-source.zip').is_file(),'Source archive missing')
     sums=(out/'SHA256SUMS.txt').read_text(encoding='utf8').splitlines()
@@ -34,7 +40,7 @@ def check(out):
         meta=run('dpkg-deb','--field',str(p))
         ensure(meta.returncode==0,'Unreadable '+p.name)
         ensure('Package: '+PKG+'\n' in meta.stdout,'Unexpected package')
-        ensure('Version: '+edition+'\n' in meta.stdout,'Unexpected version')
+        ensure('Version: '+expected_version+'\n' in meta.stdout,'Unexpected version')
         ensure('X-AIO-Edition: hdsatelit' in meta.stdout,'Edition marker absent')
         ensure('Maintainer: Paweł Pawełek' in meta.stdout,'Author missing')
         ensure('Depends: enigma2' in meta.stdout,'Dependency must not be silently changed')
@@ -51,7 +57,7 @@ def check(out):
         ensure('core/edition_policy.py' in files_a,'Policy missing')
         ns={};exec(compile((ia/'core/edition_policy.py').read_bytes(),str(ia/'core/edition_policy.py'),'exec'),ns)
         for action in ('CMD:INSTALL_SOFTCAMKEY_ONLINE','CMD:INSTALL_FURY_SKIN','CMD:CHECK_FOR_UPDATES',
-                       'CMD:SHOW_PENDING_AIO_UPDATE','CMD:AIO_UPDATE_CHANNEL','CMD:INSTALL_SOFTCAM_SCRIPT',
+                       'CMD:SHOW_PENDING_AIO_UPDATE','CMD:AIO_UPDATE_CHANNEL','CMD:ROLLBACK_AIO_STABLE','CMD:INSTALL_SOFTCAM_SCRIPT',
                        'CMD:INSTALL_JIHAD_SKIN','CMD:INSTALL_ADULT_XXX',
                        'opkg:enigma2-plugin-extensions-panelaio',
                        'remote_script:https://example.com/BISS/install.sh'):
@@ -82,8 +88,28 @@ def check(out):
                'Direct update callback not disabled')
         for x in ('if _hds_blocked_action(action):','tabs = _hds_filter_tabs(tabs)',
                   "self.steps = [step for step in (steps or []) if step != 'install_softcam']",
-                  "(entry or {}).get('type') != 'opkg'",'HD Satelit feed','CMD:INSTALL_BEST_OSCAM'):
+                  "if any(marker in str((entry or {}).get(field",'HD Satelit feed','CMD:INSTALL_BEST_OSCAM'):
             ensure(x in runtime,'Missing restriction/allowed feature: '+x)
+        if edition.startswith('18.2.3+'):
+            for method in ('_offer_stable_rollback','_do_stable_rollback'):
+                body=methods[method].body
+                ensure(len(body)==1 and isinstance(body[0],ast.Return) and body[0].value is None,
+                       'Standard rollback is still reachable: '+method)
+            ensure('CMD:INSTALL_OSCAM_MASTER_ZEROCONF' in runtime,'Feed Zeroconf missing')
+        manager=next(x for x in tree.body if isinstance(x,ast.ClassDef)
+                     and any(isinstance(n,ast.FunctionDef) and n.name=='_run_update' for n in x.body))
+        callback=next(n for n in manager.body if isinstance(n,ast.FunctionDef) and n.name=='_run_update')
+        # Execute only the new entry guard, not the package manager or downloader.
+        guard=ast.Module(body=callback.body[:1],type_ignores=[])
+        guard_fn=ast.FunctionDef(name='check_guard',args=callback.args,body=guard.body+
+                                 [ast.Return(value=ast.Constant(value=True))],decorator_list=[])
+        ns={'show_message_compat': lambda *_: None, 'MessageBox': type('Msg',(),{'TYPE_INFO':0})}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[guard_fn],type_ignores=[])), '<entry guard>', 'exec'),ns)
+        fake=type('Screen',(),{'session':None,'lang':'EN'})()
+        for e in ({'type':'opkg','package':PKG},{'type':'custom','download_url':'https://example.org/'+PKG+'.ipk'}):
+            ensure(ns['check_guard'](fake,True,e) is None,'Panel update not redirected to HD Satelit feed')
+        ensure(ns['check_guard'](fake,True,{'type':'opkg','package':'enigma2-plugin-extensions-other'}) is True,
+               'Other OPKG plugin updates disabled')
         osc=(ia/'install_oscam_emu_script.sh').read_text(encoding='utf8')
         ensure('install_softcam_feed_safe.sh' not in osc,'External OSCam feed fallback active')
         ensure('--force-overwrite' not in osc,'Unsafe forced overwrite still active')
