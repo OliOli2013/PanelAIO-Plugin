@@ -6632,7 +6632,15 @@ class PanelAIO(Screen):
             if _dispatch_modular_action(self, key):
                 return
             if key == 'SUPER_SETUP_WIZARD': self.run_super_setup_wizard()
-            elif key in ('INSTALL_AIOHD_NEXT', 'INSTALL_FURY_SKIN', 'INSTALL_JIHAD_SKIN', 'INSTALL_ADULT_XXX'):
+            elif key == 'INSTALL_AIOHD_NEXT':
+                from Plugins.SystemPlugins.PanelAIO.data.requested_installers import AIOHD_NEXT_URL, AIOHD_NEXT_SHA256
+                status = os.path.join(PLUGIN_TMP_PATH, 'aiohd_next_%s_%s.status' % (os.getpid(), int(time.time() * 1000)))
+                expected = '^enigma2-plugin-skins-aiohd-next$'
+                command = '/bin/sh %s %s %s %s %s' % tuple(_safe_shell_arg(x) for x in (
+                    os.path.join(PLUGIN_PATH, 'safe_ipk_install.sh'), AIOHD_NEXT_URL, expected, status, AIOHD_NEXT_SHA256))
+                run_command_in_background(self.sess, title, [command],
+                                          callback_on_finish=self._installation_callback(action=action, status_path=status))
+            elif key in ('INSTALL_FURY_SKIN', 'INSTALL_JIHAD_SKIN', 'INSTALL_ADULT_XXX'):
                 from Plugins.SystemPlugins.PanelAIO.data.requested_installers import COMMANDS
                 command = ('/bin/sh ' + _safe_shell_arg(os.path.join(PLUGIN_PATH, 'install_fury_package.sh'))) if key == 'INSTALL_FURY_SKIN' else self._safe_legacy_action_command(title, COMMANDS[key])
                 if key == 'INSTALL_JIHAD_SKIN' and 'enigma2-plugin-skins-jihad' in self.fetched_data_cache.get('available_skins', []):
