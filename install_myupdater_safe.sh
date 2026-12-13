@@ -1,5 +1,5 @@
 #!/bin/sh
-# AIO Panel 16.0.0 - trusted MyUpdater v5.1 installer.
+# AIO Panel 16.0.0 - trusted MyUpdater v5.2 installer.
 # Upstream equivalent: wget -q -O - URL | sh
 # AIO stages and validates the exact trusted script before execution.
 set -u
@@ -18,7 +18,7 @@ fail(){ MSG="$1"; STAGE="${2:-unknown}"; log "ERROR [$STAGE]: $MSG"; status "ERR
 trap 'cleanup' EXIT HUP INT TERM
 aio_acquire_lock remote_installer || fail 'Inny instalator zdalny jest już uruchomiony.' lock
 command -v wget >/dev/null 2>&1 || fail 'Brak polecenia wget.' dependency
-log 'Pobieranie MyUpdater v5.1 z zaufanego źródła OliOli2013/MyUpdater-Plugin...'
+log 'Pobieranie MyUpdater v5.2 z zaufanego źródła OliOli2013/MyUpdater-Plugin...'
 # Keep the exact wget options requested for this installer, but write to a local file.
 aio_secure_download "$URL" "$FILE" 120 3 >> "$LOG" 2>&1 || fail 'Nie udało się pobrać instalatora MyUpdater.' download
 [ -s "$FILE" ] || fail 'Pobrany instalator jest pusty.' validation

@@ -17,6 +17,7 @@ _OPERATIONS = {
     'bmx': 'Bouquet Maker Xtream',
     'estalker': 'EStalker',
     'e2iplayer': 'E2iPlayer',
+    'CMD:INSTALL_AIO_SUBS': 'AIO Napisy PL',
     'CMD:INSTALL_AIOHD_NEXT': 'AIOHD NEXT',
     'CMD:INSTALL_FURY_SKIN': 'FuryBiss',
     'CMD:INSTALL_JIHAD_SKIN': 'Jihad FHD',
