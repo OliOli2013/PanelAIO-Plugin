@@ -51,7 +51,7 @@ ESSENTIAL_HEALTH_TARGETS = [
     ('AIO Lists - manifest', 'https://raw.githubusercontent.com/OliOli2013/PanelAIO-Lists/main/manifest.json'),
     ('E2iPlayer Python3', 'https://raw.githubusercontent.com/oe-mirrors/e2iplayer/refs/heads/python3/e2iplayer_install.sh'),
     ('PiconUpdater installer', 'https://raw.githubusercontent.com/OliOli2013/PiconUpdater/main/installer.sh'),
-    ('MyUpdater v5.1 installer', 'https://raw.githubusercontent.com/OliOli2013/MyUpdater-Plugin/main/installer.sh'),
+    ('MyUpdater v5.2 installer', 'https://raw.githubusercontent.com/OliOli2013/MyUpdater-Plugin/main/installer.sh'),
     ('satellites.xml OpenPLi', 'https://raw.githubusercontent.com/OpenPLi/tuxbox-xml/master/xml/satellites.xml'),
     ('S4aUpdater installer (legacy HTTP)', 'http://s4aupdater.one.pl/instalujs4aupdater.sh'),
 ]

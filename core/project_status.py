@@ -35,7 +35,7 @@ _PROJECT = {
         'files': ('version',), 'python3': True},
     'E2-Doctor-Plugin': {
         'name': 'E2 Doctor', 'folder': 'E2Doctor', 'package': 'enigma2-plugin-extensions-e2doctor',
-        'files': ('__init__.py', 'plugin.py'), 'python3': True, 'opkg': True},
+        'files': ('__init__.py', 'plugin.py'), 'python3': True, 'package_manager': True},
 }
 
 _LABELS = {

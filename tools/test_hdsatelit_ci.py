@@ -24,9 +24,9 @@ def check(out):
     ensure(len(ipks)==1,'Expected exactly one IPK (+hds2)')
     ipk=ipks[0];edition=ipk.name[len(PKG)+1:-len('_all.ipk')]
     deb=out/(PKG+'_'+edition+'_all.deb')
-    expected_version={'18.2.3+hds2-r1': '1:18.2.3+hds2-r1'}.get(edition, edition)
-    if edition.startswith('18.2.3+'):
-        ensure(expected_version=='1:18.2.3+hds2-r1','Missing HD Satelit feed epoch/revision')
+    expected_version={'18.2.4+hds2-r1': '1:18.2.4+hds2-r1', '18.2.3+hds2-r1': '1:18.2.3+hds2-r1'}.get(edition, edition)
+    if edition.startswith(('18.2.3+','18.2.4+')):
+        ensure(expected_version=='1:'+edition and edition.endswith('+hds2-r1'),'Missing HD Satelit feed epoch/revision')
         for old in ('1:18.2.1+hds2-r0','1:18.2.1+hds2-r1','18.2.3'):
             ensure(run('dpkg','--compare-versions',expected_version,'gt',old).returncode==0,
                    'Version will not upgrade from '+old)
@@ -90,7 +90,7 @@ def check(out):
                   "self.steps = [step for step in (steps or []) if step != 'install_softcam']",
                   "if any(marker in str((entry or {}).get(field",'HD Satelit feed','CMD:INSTALL_BEST_OSCAM'):
             ensure(x in runtime,'Missing restriction/allowed feature: '+x)
-        if edition.startswith('18.2.3+'):
+        if edition.startswith(('18.2.3+','18.2.4+')):
             for method in ('_offer_stable_rollback','_do_stable_rollback'):
                 body=methods[method].body
                 ensure(len(body)==1 and isinstance(body[0],ast.Return) and body[0].value is None,

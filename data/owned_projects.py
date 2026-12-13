@@ -19,6 +19,7 @@ PROJECTS = (
     ('PPChannelSync-Plugin', '📡 PP Channel Sync — instaluj / aktualizuj', '📡 PP Channel Sync — install / update', 'remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh'),
     ('E2-Doctor-Plugin', '🩺 E2 Doctor (Python 3) — instaluj / aktualizuj', '🩺 E2 Doctor (Python 3) — install / update', 'remote_script:https://raw.githubusercontent.com/OliOli2013/E2-Doctor-Plugin/main/installer.sh'),
     ('AIOHD-NEXT-Skin', '🎨 AIOHD NEXT — instaluj / aktualizuj', '🎨 AIOHD NEXT — install / update', 'CMD:INSTALL_AIOHD_NEXT'),
+    ('AIO-Napisy-PL', '💬 AIO Napisy PL — instaluj / aktualizuj', '💬 AIO Napisy PL — install / update', 'CMD:INSTALL_AIO_SUBS'),
     ('OpenCamView-Plugin', '📹 OpenCamView — instaluj / aktualizuj', '📹 OpenCamView — install / update', 'remote_script:https://raw.githubusercontent.com/OliOli2013/OpenCamView-Plugin/main/installer.sh'),
 )
 PROJECT_ACTIONS = frozenset(p[3] for p in PROJECTS)
@@ -37,6 +38,7 @@ PROJECT_DESCRIPTIONS_PL = {
     'PPChannelSync-Plugin': 'Instaluje narzędzie synchronizacji kanałów PP Channel Sync.',
     'E2-Doctor-Plugin': 'Instaluje E2 Doctor do diagnostyki tunera. Wymaga Python 3.',
     'AIOHD-NEXT-Skin': 'Instaluje skórkę AIOHD NEXT z oficjalnego wydania repozytorium autora.',
+    'AIO-Napisy-PL': 'Polskie napisy na żywo z teletekstu, tekstu i mowy. Wymaga Pythona 3. Mowa wymaga klucza Groq lub serwera domowego.',
     'OpenCamView-Plugin': 'Instaluje OpenCamView do podglądu kamer IP/RTSP/ONVIF. Wymaga Python 3.',
 }
 PROJECT_DESCRIPTIONS_EN = {
@@ -49,6 +51,7 @@ PROJECT_DESCRIPTIONS_EN = {
     'PPChannelSync-Plugin': 'Install PP Channel Sync for channel synchronization.',
     'E2-Doctor-Plugin': 'Install E2 Doctor for receiver diagnostics. Python 3 required.',
     'AIOHD-NEXT-Skin': 'Install the AIOHD NEXT skin from its official release.',
+    'AIO-Napisy-PL': 'Live Polish subtitles from teletext, text and speech. Requires Python 3. Speech needs a Groq key or a local server.',
     'OpenCamView-Plugin': 'Install OpenCamView for IP/RTSP/ONVIF cameras. Python 3 required.',
 }
 
