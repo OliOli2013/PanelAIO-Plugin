@@ -98,13 +98,10 @@ class ProjectStatusTest(unittest.TestCase):
         self.put('E2Doctor', 'plugin.py', 'PLUGIN_VERSION = "1.0.0"\n')
         self.put('E2Doctor', '__init__.py', 'PLUGIN_VERSION = "2.3.0"\n')
         manifest = {
-            'version': '3.0.0', 'min_python': 3, 'notes': ['Poprawiono skanowanie.'], 'notes_en': ['Improved background scanning.'],
-            'download_url': 'https://raw.githubusercontent.com/OliOli2013/E2-Doctor-Plugin/main/releases/enigma2-plugin-extensions-e2doctor_3.0.0_all.ipk'}
+            'version': '2.4.1', 'min_python': 3, 'notes': ['Poprawiono skanowanie.'], 'notes_en': ['Improved background scanning.'],
+            'download_url': 'https://raw.githubusercontent.com/OliOli2013/E2-Doctor-Plugin/main/releases/enigma2-plugin-extensions-e2doctor_2.4.1_all.ipk'}
         row = self.collect('E2-Doctor-Plugin', lambda u, n: json.dumps(manifest), managers=('dpkg',))
-        self.assertEqual((row['state'], row['reason']), ('update', ''))
-        self.assertEqual(row['available'], '3.0.0')
-        missing = self.collect('E2-Doctor-Plugin', lambda u, n: json.dumps(manifest), managers=())
-        self.assertEqual((missing['state'], missing['reason']), ('incompatible', 'package_manager'))
+        self.assertEqual((row['state'], row['reason']), ('incompatible', 'opkg'))
         self.assertEqual(row['installed'], '2.3.0')
         self.assertIn('Improved background scanning.', status.status_details(row, 'EN'))
         row = self.collect('E2-Doctor-Plugin', lambda u, n: json.dumps(manifest))

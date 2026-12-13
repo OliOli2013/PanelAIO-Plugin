@@ -14,7 +14,7 @@ except Exception:
     except Exception:
         TRUSTED_REMOTE_SCRIPTS = set()
 
-VERSION = '18.2.4'
+VERSION = '18.2.3'
 
 
 def _read(path):
@@ -81,7 +81,7 @@ def run(root):
             if ('def %s(' % method) not in runtime:
                 errors.append('runtime method missing: %s' % method)
         # Dedicated installers must not regress back to the generic direct action payload.
-        if '"🔄 MyUpdater v5.2 - Instalator", "remote_script:' in runtime:
+        if '"🔄 MyUpdater v5.1 - Instalator", "remote_script:' in runtime:
             errors.append('MyUpdater still uses generic remote_script action')
         if '"🖼️ Picon Updater - Instalator (Picony)", "remote_script:' in runtime:
             errors.append('PiconUpdater still uses generic remote_script action')
@@ -148,7 +148,7 @@ def run(root):
             errors.append('duplicate owned project actions may remain in other tabs')
         for repo in ('IPTV-Dream-Plugin', 'MyUpdater-Plugin', 'PiconUpdater',
                      'SimpleIPTV_EPG', 'NeoRadio', 'PPChannelSync-Plugin',
-                     'E2-Doctor-Plugin', 'AIOHD-NEXT-Skin', 'AIO-Napisy-PL', 'OpenCamView-Plugin'):
+                     'E2-Doctor-Plugin', 'AIOHD-NEXT-Skin', 'OpenCamView-Plugin'):
             if repo not in owned:
                 errors.append('owned repository missing: %s' % repo)
     except Exception as exc:
