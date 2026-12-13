@@ -20,23 +20,10 @@ PY="${AIO_PYTHON:-}"
 [ -z "$PY" ] && command -v python >/dev/null 2>&1 && PY=python
 [ -n "$PY" ] || fail "Python interpreter not found"
 
-# Full module validation on Python 3. On legacy Python 2 images validate the runtime entry set,
-# preserving compatibility with optional modules that may intentionally be Py3-only/hidden.
-if "$PY" -c 'import sys; raise SystemExit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
-    "$PY" "$DST/core/python_syntax_check.py" "$DST" >> "$LOG" 2>&1 || fail "Python syntax validation failed"
-else
-    "$PY" "$DST/core/python_syntax_check.py" "$DST" >> "$LOG" 2>&1 || fail "Python 2 compatibility syntax validation failed"
-fi
-
-find "$DST" -type f -name '*.sh' -print 2>/dev/null | while IFS= read -r S; do
-    /bin/sh -n "$S" >> "$LOG" 2>&1 || exit 1
-done || fail "shell syntax validation failed"
+# Validate only sources shipped by this package. Leftover scripts may belong to a prior install.
+"$PY" "$DST/core/python_syntax_check.py" --package "$DST" >> "$LOG" 2>&1 || fail "package source validation failed (Python / shell / manifest)"
 
 "$PY" "$DST/core/selftest.py" "$DST" >> "$LOG" 2>&1 || fail "AIO 18.2.4 self-test failed"
-
-find "$DST" -type f -name '*.sh' -exec chmod 755 {} \; 2>/dev/null || true
-find "$DST" -type f -name '*.py' -exec chmod 644 {} \; 2>/dev/null || true
-find "$DST" -type f -name '*.png' -exec chmod 644 {} \; 2>/dev/null || true
 
 # Remove stale development/report files that could remain after upgrading from older packages.
 rm -f "$DST"/AIO_PANEL_*_ZMIANY.txt "$DST"/AIO_PANEL_*_POPRAWKI.txt "$DST"/AIO_PANEL_AWARYJNE_USUNIECIE.txt 2>/dev/null || true

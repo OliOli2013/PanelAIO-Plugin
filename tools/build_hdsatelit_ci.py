@@ -291,7 +291,15 @@ def check_policy(root):
     print('POLICY PASS: blocked keys/BISS/Softcam/Jihad/Adult/self-update; allowed feed OSCam & wizard')
 
 
-def make_archives(root,out,version):
+def source_archive(root, out):
+    srczip=out/'aio-panel-hdsatelit-source.zip'
+    with zipfile.ZipFile(srczip,'w',zipfile.ZIP_DEFLATED,compresslevel=7) as z:
+        for f in sorted(root.rglob('*')):
+            if f.is_file():z.write(f,'PanelAIO-Plugin-HDS/'+f.relative_to(root).as_posix())
+    return srczip
+
+
+def make_archives(root,out,version,source_only=False):
     edition_ver, control_ver=edition_versions(version)
     text=(root/'control/control').read_text(encoding='utf-8')
     chk(text.count('Version: '+version+'\n')==1,'wersja pakietu niezgodna z bazą')
@@ -300,6 +308,15 @@ def make_archives(root,out,version):
         f.unlink()
     for d in list(root.rglob('__pycache__')):shutil.rmtree(d)
     out.mkdir(parents=True,exist_ok=True)
+    result=[source_archive(root,out)]
+    if not source_only:
+        result[:0]=make_packages(root,out,edition_ver)
+    with (out/'SHA256SUMS.txt').open('w',encoding='utf-8') as fp:
+        for f in result:fp.write(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n')
+    return result
+
+
+def make_packages(root,out,edition_ver):
     pkgdir=out.parent/'pkgstage';(pkgdir/'DEBIAN').mkdir(parents=True)
     data=pkgdir/REL;data.mkdir(parents=True)
     for f in root.iterdir():
@@ -328,14 +345,7 @@ def make_archives(root,out,version):
         tar_folder(work,tmp/'data.tar.gz')
         (tmp/'debian-binary').write_bytes(b'2.0\n')
         subprocess.run(['ar','rcs',str(ipk),'debian-binary','control.tar.gz','data.tar.gz'],cwd=tmp,check=True,stdout=subprocess.DEVNULL)
-    srczip=out/'aio-panel-hdsatelit-source.zip'
-    with zipfile.ZipFile(srczip,'w',zipfile.ZIP_DEFLATED,compresslevel=7) as z:
-        for f in sorted(root.rglob('*')):
-            if f.is_file():z.write(f,'PanelAIO-Plugin-HDS/'+f.relative_to(root).as_posix())
-    result=[ipk,deb,srczip]
-    with (out/'SHA256SUMS.txt').open('w',encoding='utf-8') as fp:
-        for f in result:fp.write(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n')
-    return result
+    return [ipk,deb]
 
 
 def verify_files(out,expected_ver):
@@ -362,8 +372,12 @@ def main():
     p.add_argument('--standard-ipk',help='Exact upstream standard AIO Panel IPK')
     p.add_argument('--source',default='.',help='Repository root with version.txt, control/control, release/')
     p.add_argument('--out',default='dist-hdsatelit',help='Output directory (outside tracked source)')
-    p.add_argument('--verify-only',action='store_true')
+    modes=p.add_mutually_exclusive_group()
+    modes.add_argument('--verify-only',action='store_true')
+    modes.add_argument('--source-only',action='store_true',help='Export the HD Satelit source ZIP and checksums without building feed packages')
     a=p.parse_args();out=Path(a.out).resolve()
+    if a.source_only and out.exists():
+        chk(not any(p.suffix in ('.ipk','.deb') for p in out.iterdir()),'separate directory required for source-only export')
     if a.verify_only:
         meta=list(out.glob(PKG+'_*+hds2*_all.ipk'))
         chk(len(meta)==1,'oczekiwano dokładnie jednego pakietu HDS')
@@ -382,14 +396,25 @@ def main():
         work=Path(d);root=work/'src';root.mkdir()
         actual_ver=stage_from_ipk(ipk,root)
         chk(actual_ver==version,'standardowy IPK ma inną wersję: '+actual_ver)
+        if not a.standard_ipk:
+            for rel in ('runtime.py','core/python_syntax_check.py','control/control','control/postinst'):
+                if (source/rel).is_file():
+                    chk((source/rel).read_bytes()==(root/rel).read_bytes(),
+                        'Niezgodność źródeł i IPK w pliku '+rel+'. Zbuduj pakiet ze źródeł przed eksportem.')
         license_src=source/'LICENSE'
         chk(license_src.is_file(),'brak oryginalnej licencji GPL-3 w źródłach (LICENSE)')
         shutil.copy2(license_src,root/'LICENSE')
         (root/'BUILD_PROVENANCE.txt').write_text('Upstream standard IPK: '+ipk.name+'\nSHA256: '+hashlib.sha256(ipk.read_bytes()).hexdigest()+'\nHD Satelit edition: '+edition_versions(version)[1]+'\n',encoding='utf-8')
         harden(root,version)
         check_policy(root)
-        result=make_archives(root,work/'dist',version)
-        verify_files(work/'dist',edition_versions(version)[0])
+        # Rebuild the manifest for the additional edition-specific modules.
+        # Older IPKs have no manifest or flag support and use their own postinst.
+        if (root/'AIO_PACKAGE_SOURCES.txt').is_file():
+            for flag in ('--write-manifest', '--package'):
+                subprocess.run([sys.executable,str(root/'core/python_syntax_check.py'),flag,str(root)],check=True)
+        result=make_archives(root,work/'dist',version,a.source_only)
+        if not a.source_only:
+            verify_files(work/'dist',edition_versions(version)[0])
         out.mkdir(parents=True,exist_ok=True)
         for item in result+[work/'dist'/'SHA256SUMS.txt']:
             shutil.copy2(item,out/item.name)

@@ -48,7 +48,10 @@ runtime=(src/'runtime.py').read_text()
 assert 'def _get_levi45_available_version_sync' in runtime
 assert 'Levi45Emulator/main/installer.sh' in runtime
 assert 'r11968 / Emu r803 (stan 07.11)' in runtime
-assert 'AIO {} | test' in runtime
+import json
+channel = json.loads((src/'update.json').read_text())['channel']
+assert channel in ('stable', 'test')
+assert 'FOOT = "AIO {} | ' + channel + ' | ' in runtime
 for file in ('plugin.py','runtime.py','ui/screens/connect.py','data/navigation.py','data/owned_projects.py'):
     ast.parse((src/file).read_text(),filename=file)
 print('OK: 18.2.4 — 11 projects, no duplication, exact tab order, PL/EN, versions, core retained')

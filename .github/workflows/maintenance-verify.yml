@@ -1,0 +1,49 @@
+name: Verify Panel maintenance without publishing
+on:
+  push:
+    branches: [maintenance/after-18.2.4]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check both build paths in an isolated copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/next"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/next"
+          cd "$RUNNER_TEMP/next"
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 tests/test_verified_projects.py
+          sh build_ipk.sh
+          python3 tools/build_hdsatelit_ci.py --source . --out ../from-package
+          python3 tools/build_hdsatelit.py --edition hdsatelit --source . --out ../from-source
+          for dir in ../from-package ../from-source; do
+            (cd "$dir" && sha256sum --strict -c SHA256SUMS.txt)
+            python3 tools/test_hdsatelit.py --out "$dir"
+            python3 tools/test_hdsatelit_ci.py --out "$dir"
+          done
+          python3 tools/build_hdsatelit_ci.py --source . --source-only --out ../zip-package
+          python3 tools/build_hdsatelit.py --edition hdsatelit --source . --source-only --out ../zip-source
+          for dir in ../zip-package ../zip-source; do
+            (cd "$dir" && sha256sum --strict -c SHA256SUMS.txt)
+            test "$(find "$dir" -maxdepth 1 -type f | wc -l)" = 2
+          done
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          def contents(path):
+              with ZipFile(path + '/aio-panel-hdsatelit-source.zip') as archive:
+                  return {k:archive.read(k) for k in archive.namelist()}
+          a, b = contents('../zip-package'), contents('../zip-source')
+          assert a.pop('PanelAIO-Plugin-HDS/BUILD_PROVENANCE.txt')
+          assert a and a == b, 'Source-only exports differ'
+          PY
