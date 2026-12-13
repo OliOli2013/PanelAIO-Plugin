@@ -40,7 +40,7 @@ def test(out):
             ctrl=archive.extractfile('./control').read().decode()
         ensure('Package: '+PKG+'\n' in ctrl, 'wrong package name')
         edition_version=ipk.name[len(PKG)+1:-len('_all.ipk')]
-        expected_control_version={'18.2.3+hds2-r1': '1:18.2.3+hds2-r1'}.get(edition_version, edition_version)
+        expected_control_version={'18.2.4+hds2-r1': '1:18.2.4+hds2-r1', '18.2.3+hds2-r1': '1:18.2.3+hds2-r1'}.get(edition_version, edition_version)
         ensure('+hds2' in edition_version and ('Version: '+expected_control_version+'\n') in ctrl, 'unexpected edition version')
         ensure('Maintainer: Paweł Pawełek' in ctrl, 'original author missing')
         ensure('X-AIO-Edition: hdsatelit' in ctrl, 'edition marker missing')

@@ -1,5 +1,5 @@
-AIO Panel 18.2.3 Stable
-• Pełnoekranowe intro z postępem, bez powrotu do TV przed otwarciem menu.
-• Zweryfikowane listy kanałów pojawiają się w miarę sprawdzania. INFO pokazuje datę wydania i zmiany AIO Team.
-• OSCam Master Zeroconf z feedu tunera oraz numery wersji dla OSCam Master Zeroconf i NCam.
-• Status projektów, lokalny raport po nieudanej instalacji i możliwość powrotu do poprzedniego Stable.
+AIO Panel 18.2.4 Stable
+• Wspólne paczki aktualizacji IPK i DEB dla obu źródeł.
+• Wybór AIOHD NEXT 5.0.0 lub testowej 5.1.0.
+• AIO Napisy PL w Moich projektach.
+• Poprawiona zgodność E2 Doctor z DPKG.

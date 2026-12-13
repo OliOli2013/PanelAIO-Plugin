@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.3",
+  "version": "18.2.4",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "stable",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.3_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.4_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/installer.sh",
-  "changelog": "AIO Panel 18.2.3 Stable: czołówka z postępem, płynne przejście do menu, szybsze sprawdzanie list, rozszerzone INFO, OSCam Master Zeroconf i numery wersji Softcam, status projektów oraz raport instalacji.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.3_all.deb"
+  "changelog": "AIO Panel 18.2.4 Stable. Wspólne paczki aktualizacji IPK i DEB dla obu źródeł. Wybór AIOHD NEXT 5.0.0 lub testowej 5.1.0. AIO Napisy PL w Moich projektach. Poprawiona zgodność E2 Doctor z DPKG.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.4_all.deb"
 }

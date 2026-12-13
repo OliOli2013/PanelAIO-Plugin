@@ -15,7 +15,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIOUS = '18.2.1'
-STABLE = '18.2.3'
+STABLE = '18.2.4'
 BETA = '18.2.2-r10'
 PIN = '16f348418de708cfca03b19b6f5f575ebe2f06f5'
 
@@ -31,6 +31,7 @@ PROVIDER = '''#!/bin/sh
 printf 'get %s\\n' "$1" >> "$TRACE"
 case "$1" in
     https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/*) ;;
+    https://github.com/OliOli2013/PanelAIO-Plugin/releases/download/*) printf 'verified fallback' > "$2"; exit 0 ;;
     *) exit 91 ;;
 esac
 case "$1" in
@@ -58,7 +59,7 @@ printf 'opkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
     list-installed) printf 'enigma2-plugin-extensions-panelaio - %s\\n' "$(cat "$DB")" ;;
     status) printf 'Status: install ok installed\\n' ;;
-    compare-versions) { [ "$2" = 18.2.3 ] || [ "$2" = 18.2.2-r10 ]; } && [ "$4" = 18.2.1 ] ;;
+    compare-versions) { [ "$2" = 18.2.4 ] || [ "$2" = 18.2.2-r10 ]; } && [ "$4" = 18.2.1 ] ;;
     --force-downgrade|--force-reinstall)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;
@@ -68,7 +69,7 @@ esac
 DPKG = '''#!/bin/sh
 printf 'dpkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
-    --compare-versions) { [ "$2" = 18.2.3 ] || [ "$2" = 18.2.2-r10 ]; } && [ "$4" = 18.2.1 ] ;;
+    --compare-versions) { [ "$2" = 18.2.4 ] || [ "$2" = 18.2.2-r10 ]; } && [ "$4" = 18.2.1 ] ;;
     --force-downgrade|-i)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;
@@ -136,11 +137,18 @@ def shell_case(root, scenario, branch, before, target, manager='opkg',
 
 def exercise_shell(root):
     for manager in ('opkg', 'dpkg'):
-        for index, before in enumerate((PREVIOUS, BETA)):
+        for index, before in enumerate((PREVIOUS, BETA, '18.2.3')):
             code, out, events = shell_case(root, 'stable-upgrade-%s-%s' % (manager, index),
                                             'main', before, STABLE, manager)
             assert code == 0 and 'Verified version ' + STABLE in out, out
             assert '/main/version.txt' in events and '--force-downgrade' not in events, events
+        for bad in (False, True):
+            code, out, events = shell_case(root, 'fallback-%s-%s' % (manager, bad), 'main', '18.2.3', STABLE, manager, unavailable=True, bad_hash=bad)
+            assert '/releases/download/' + STABLE in events, events
+            if bad:
+                assert code != 0 and 'Checksum mismatch' in out and ' --force-' not in events, out
+            else:
+                assert code == 0 and 'Verified version ' + STABLE in out, out
         code, out, events = shell_case(root, 'rollback-' + manager, 'rollback', STABLE, PREVIOUS, manager)
         assert code == 0 and 'Verified version ' + PREVIOUS in out, out
         assert ('/' + PIN + '/version.txt') in events and ('/' + PIN + '/SHA256SUMS.txt') in events, events
