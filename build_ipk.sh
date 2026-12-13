@@ -23,7 +23,7 @@ for F in "$ROOT"/*.py "$ROOT"/*.sh "$ROOT"/*.png "$ROOT"/*.jpg "$ROOT"/*.txt "$R
     [ -f "$F" ] || continue
     N=$(basename "$F")
     case "$N" in
-        SHA256SUMS.txt|TEST_*|AIO_18*|GITKRAKEN_*|build_ipk.sh|build_deb.sh) continue ;;
+        SHA256SUMS.txt|TEST_*|AIO_18*|GITKRAKEN_*|release-info.json|build_ipk.sh|build_deb.sh) continue ;;
     esac
     cp -a "$F" "$DST/$N"
 done
