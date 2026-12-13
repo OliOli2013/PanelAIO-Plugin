@@ -1,14 +1,8 @@
-# AIO Panel 18.2.4 Stable
+# AIO Panel 18.2.3 Stable
 
 Centrum narzędzi AIO Team dla odbiorników **Enigma2**. Autor: **Paweł Pawełek**. Interfejs po polsku i angielsku.
 
-## Co się zmieniło w 18.2.4
-
-Wspólne paczki aktualizacji IPK i DEB dla obu źródeł. Wybór AIOHD NEXT 5.0.0 lub testowej 5.1.0. AIO Napisy PL w Moich projektach. Poprawiona zgodność E2 Doctor z DPKG.
-
-Wybór skórki jest ręczny. Wersja 5.1.0-r0 wymaga testów na odbiorniku. Obie wersje mają przypisane sumy SHA-256. AIO Napisy PL wymaga Pythona 3.
-
-## Funkcje poprzedniego wydania
+## Co się zmieniło
 
 - **Czołówka startowa.** Pełnoekranowe intro pokazuje postęp sprawdzania list. Menu przygotowuje się pod czołówką i przejmuje ekran bez powrotu do obrazu TV po drodze. **OK** pomija czołówkę, **EXIT** zamyka. Czołówkę można wyłączyć w **AIO / Aktualizacje**.
 - **Listy kanałów.** Najnowsze wydania są sprawdzane najpierw i wyświetlane według daty z katalogu, a nie nazwy ZIP. Każda lista pojawia się po weryfikacji. Uszkodzone i niezweryfikowane archiwa nie są wyświetlane. Przy wolnym źródle Panel po maksymalnie 8 sekundach przechodzi do menu i kontynuuje sprawdzanie w tle.
@@ -26,9 +20,9 @@ Z pilota wybierz **AIO / Aktualizacje → Kanał aktualizacji → Stable**, pote
 
 Do ręcznej instalacji wybierz pakiet odpowiedni dla systemu tunera:
 
-- [IPK (OPKG)](release/enigma2-plugin-extensions-panelaio_18.2.4_all.ipk)
-- [DEB (DPKG)](release/enigma2-plugin-extensions-panelaio_18.2.4_all.deb)
+- [IPK (OPKG)](release/enigma2-plugin-extensions-panelaio_18.2.3_all.ipk)
+- [DEB (DPKG)](release/enigma2-plugin-extensions-panelaio_18.2.3_all.deb)
 
 Powrót: **AIO / Aktualizacje → Powrót do Stable 18.2.1**, potwierdź i po zakończeniu uruchom ponownie GUI.
 
-[Zmiany 18.2.4](changelog.txt) · [Historia wydań](docs/changelog-history.txt) · [Sumy SHA-256](SHA256SUMS.txt) · [Pochodzenie zdjęć](assets/previews/gallery-credits.txt) · [Licencja ikon](assets/icons/LICENSE-Fluent.txt) · [Zgłoszenia](https://github.com/OliOli2013/PanelAIO-Plugin/issues)
+[Zmiany 18.2.3](changelog.txt) · [Historia wydań](docs/changelog-history.txt) · [Sumy SHA-256](SHA256SUMS.txt) · [Pochodzenie zdjęć](assets/previews/gallery-credits.txt) · [Licencja ikon](assets/icons/LICENSE-Fluent.txt) · [Zgłoszenia](https://github.com/OliOli2013/PanelAIO-Plugin/issues)
