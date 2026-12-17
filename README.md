@@ -1,5 +1,9 @@
 # AIO Panel 18.2.4 Stable
 
+[Wydanie 18.2.4 · 13.12.2026](https://aio-iptv-projekt.pages.dev/plugin-aio-panel) · [Archiwum dokumentacji](docs/archive/README.md)
+
+**AIO Napisy PL** w tym wydaniu Panelu instaluje wersję 1.0.0. Do tłumaczenia bez Groq wybierz [AIO Napisy PL 2.0.0](https://aio-iptv-projekt.pages.dev/plugin-aio-napisy-pl) i uruchom AIO Local na komputerze.
+
 Centrum narzędzi AIO Team dla odbiorników **Enigma2**. Autor: **Paweł Pawełek**. Interfejs po polsku i angielsku.
 
 ## Co się zmieniło w 18.2.4
