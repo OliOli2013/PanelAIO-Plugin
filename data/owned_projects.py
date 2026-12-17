@@ -38,7 +38,7 @@ PROJECT_DESCRIPTIONS_PL = {
     'PPChannelSync-Plugin': 'Instaluje narzędzie synchronizacji kanałów PP Channel Sync.',
     'E2-Doctor-Plugin': 'Instaluje E2 Doctor do diagnostyki tunera. Wymaga Python 3.',
     'AIOHD-NEXT-Skin': 'Instaluje skórkę AIOHD NEXT z oficjalnego wydania repozytorium autora.',
-    'AIO-Napisy-PL': 'Polskie napisy na żywo z teletekstu, tekstu i mowy. Wymaga Pythona 3. Wymaga bezpłatnego lokalnego silnika AIO Local na komputerze; bez kluczy API.',
+    'AIO-Napisy-PL': 'Polskie napisy na żywo z teletekstu, tekstu i mowy. Wymaga Pythona 3. Mowa wymaga klucza Groq lub serwera domowego.',
     'OpenCamView-Plugin': 'Instaluje OpenCamView do podglądu kamer IP/RTSP/ONVIF. Wymaga Python 3.',
 }
 PROJECT_DESCRIPTIONS_EN = {
@@ -51,7 +51,7 @@ PROJECT_DESCRIPTIONS_EN = {
     'PPChannelSync-Plugin': 'Install PP Channel Sync for channel synchronization.',
     'E2-Doctor-Plugin': 'Install E2 Doctor for receiver diagnostics. Python 3 required.',
     'AIOHD-NEXT-Skin': 'Install the AIOHD NEXT skin from its official release.',
-    'AIO-Napisy-PL': 'Live Polish subtitles from teletext, text and speech. Requires Python 3. Requires the free AIO Local engine on a computer; no API keys.',
+    'AIO-Napisy-PL': 'Live Polish subtitles from teletext, text and speech. Requires Python 3. Speech needs a Groq key or a local server.',
     'OpenCamView-Plugin': 'Install OpenCamView for IP/RTSP/ONVIF cameras. Python 3 required.',
 }
 
