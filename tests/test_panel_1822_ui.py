@@ -464,6 +464,18 @@ def main():
     assert runtime._self_update_version_key('18.2.2-r8') < runtime._self_update_version_key('18.2.2-r9')
     assert runtime._self_update_version_key('18.2.2-r9') < runtime._self_update_version_key('18.2.2-r10')
     assert runtime._self_update_version_key('18.2.2-r10') < runtime._self_update_version_key('18.2.3')
+    # AIO Team titles are complete already; avoid appending author/date twice.
+    for title, version, expected in (
+        ('AIO Team (13E) IPTV 17.12.2026', '2026-12-17', 'AIO Team 13E IPTV 17.12.2026'),
+        ('AIO Team (13E 19.2E) IPTV 20.12.2026', '2026-12-20', 'AIO Team 13E 19.2E IPTV 20.12.2026'),
+        ('AIO Team 13E 19.2E 16E 23E IPTV 20.12.2026', '2026-12-20', 'AIO Team 13E 19.2E 16E 23E IPTV 20.12.2026'),
+        ('AIO Team (13E) IPTV 17.12.2026', '2026-12-21', 'AIO Team 13E IPTV 21.12.2026'),
+    ):
+        result = runtime._format_repo_archive_title(title, 'AIO Team', version)
+        assert result == u'📡 ' + expected
+        assert runtime._extract_channel_date_key(result) == int(version.replace('-', ''))
+    assert runtime.ensure_unicode(runtime._format_repo_archive_title('Polska 13E', 'M@rio', '2026-12-20')) == u'📡 Polska 13E - M@rio (2026-12-20)'
+
     koncior = ('Koncior 13Eipv - 2026-12-07',
                's4archive:http://example.test/Koncior.13.12.2026.zip')
     astra = ('AIO Team Astra (2026-12-08)', 'archive:https://example.test/astra.zip')

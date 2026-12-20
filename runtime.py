@@ -2537,6 +2537,23 @@ def _prepare_channel_lists_v1201(repo_lists, s4a_lists_full):
 
 # === FUNKCJE ŁADOWANIA DANYCH (GLOBALNE) ===
 
+def _format_repo_archive_title(name, author, version):
+    # AIO Team's own list names already include the author and release date.
+    # Preserve the date metadata for sorting/INFO; display it only once.
+    if author.lower() == 'aio team' and name.lower().startswith('aio team '):
+        title = ' '.join(name.replace('(', ' ').replace(')', ' ').split())
+        for pattern in ('%Y-%m-%d', '%d.%m.%Y'):
+            try:
+                day = datetime.datetime.strptime(version, pattern)
+                date_label = day.strftime('%d.%m.%Y')
+                title = re.sub(r'\s+(?:\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})$', '', title)
+                return u'📡 {} {}'.format(title, date_label)
+            except ValueError:
+                pass
+        return u'📡 {}'.format(title)
+    return '📡 {} - {} ({})'.format(name, author, version)
+
+
 def _get_lists_from_repo_sync(cache_only=False):
     manifest_url = "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Lists/main/manifest.json"
     tmp_json_path = os.path.join(PLUGIN_TMP_PATH, 'manifest.json')
@@ -2601,7 +2618,7 @@ def _get_lists_from_repo_sync(cache_only=False):
                 lists_menu.append((menu_title, action))
             else:
                 version = ensure_unicode(item.get('version', '')).strip() or 'brak daty'
-                menu_title = '📡 {} - {} ({})'.format(name, author, version)
+                menu_title = _format_repo_archive_title(name, author, version)
                 action = 'archive:{}'.format(url)
                 lists_menu.append((menu_title, action))
                 channel_info.register(menu_title, action, name, author, version,
