@@ -14,7 +14,7 @@ except Exception:
     except Exception:
         TRUSTED_REMOTE_SCRIPTS = set()
 
-VERSION = '18.2.4'
+VERSION = '18.2.5'
 
 
 def _read(path):

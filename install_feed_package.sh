@@ -20,8 +20,21 @@ if command -v opkg >/dev/null 2>&1; then
     done
     [ -n "$SELECTED" ] || { echo "Unavailable in this image feed: $*"; exit 4; }
     echo "Installing $SELECTED from the image feed"
-    opkg install "$SELECTED" || exit 1
-    opkg status "$SELECTED" | grep -Eq '^Status: .* ok installed$' || { echo 'Package status verification failed'; exit 1; }
+    set -- "$SELECTED"
+    # PLi packages XMLTV sources separately. Ask for the recommended package
+    # only if this receiver actually provides it, in the same transaction.
+    if [ "$SELECTED" = enigma2-plugin-extensions-epgimport ]; then
+        if printf '%s\n' "$AVAILABLE" | grep -Fxq "$SELECTED-sources"; then
+            set -- "$SELECTED" "$SELECTED-sources"
+        else
+            echo 'No separate EPGImport source package in this feed. Check sources in EPGImport.'
+        fi
+    fi
+    opkg install "$@" || exit 1
+    for PACKAGE do
+        STATUS=$(opkg status "$PACKAGE" | awk -F': *' '$1=="Status" {print $2; exit}')
+        aio_package_is_configured "$STATUS" || { echo "Package status verification failed: $PACKAGE"; exit 1; }
+    done
 elif command -v apt-get >/dev/null 2>&1 && command -v dpkg-query >/dev/null 2>&1; then
     apt-get update || exit 1
     SELECTED=''
@@ -34,4 +47,4 @@ elif command -v apt-get >/dev/null 2>&1 && command -v dpkg-query >/dev/null 2>&1
 else
     echo 'No supported package manager (opkg/apt)'; exit 5
 fi
-echo "OK: $SELECTED. Restart GUI manually if required. Skins have not been activated."
+echo "OK: $SELECTED. Restart GUI manually if required."

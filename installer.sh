@@ -4,9 +4,9 @@ set -u
 
 REPO='OliOli2013/PanelAIO-Plugin'
 BRANCH="${1:-main}"
-ROLLBACK_FROM='18.2.4'
-ROLLBACK_TO='18.2.1'
-ROLLBACK_REF='16f348418de708cfca03b19b6f5f575ebe2f06f5'
+ROLLBACK_FROM='18.2.5'
+ROLLBACK_TO='18.2.4'
+ROLLBACK_REF='d1d4aafbc0ffcf952c8a28101416825efa2b1207'
 
 case "$BRANCH" in
     main|test|rollback) ;;

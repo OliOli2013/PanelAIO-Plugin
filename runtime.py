@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.4
+Wersja 18.2.5
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.4")
+VER = _read_local_version("18.2.5")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -2089,7 +2089,7 @@ SOFTCAM_AND_PLUGINS_PL = [
     ("⚙️ StreamlinkProxy - Instalator", "opkg:enigma2-plugin-extensions-streamlinkproxy"),
     ("🛠 AJPanel - Instalator", "remote_script:https://raw.githubusercontent.com/AMAJamry/AJPanel/main/installer.sh"),
     ("▶️ E2iPlayer Master - Instalacja/Aktualizacja", "CMD:INSTALL_E2IPLAYER"),
-    ("📅 EPG Import - Instalator", "remote_script_bash:https://raw.githubusercontent.com/Belfagor2005/EPGImport-99/main/installer.sh"),
+    ("📅 EPG Import - Instalator", "feed:epgimport"),
     ("📺 Simple IPTV EPG - Instalator", "remote_script:https://raw.githubusercontent.com/OliOli2013/SimpleIPTV_EPG/main/installer.sh"),
     ("📡 PP Channel Sync - Instalator", "remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh"),
     ("📻 NeoRadio Online - Instalator", "safe_ipk:https://github.com/OliOli2013/NeoRadio/releases/latest/download/enigma2-plugin-extensions-neoradio_all.ipk|^(enigma2-plugin-extensions-neoradio(?:online|-online)?|neoradio)$"),
@@ -2143,7 +2143,7 @@ SOFTCAM_AND_PLUGINS_EN = [
     ("⚙️ StreamlinkProxy - Installer", "opkg:enigma2-plugin-extensions-streamlinkproxy"),
     ("🛠 AJPanel - Installer", "remote_script:https://raw.githubusercontent.com/AMAJamry/AJPanel/main/installer.sh"),
     ("▶️ E2iPlayer Master - Install/Update", "CMD:INSTALL_E2IPLAYER"),
-    ("📅 EPG Import - Installer", "remote_script_bash:https://raw.githubusercontent.com/Belfagor2005/EPGImport-99/main/installer.sh"),
+    ("📅 EPG Import - Installer", "feed:epgimport"),
     ("📺 Simple IPTV EPG - Installer", "remote_script:https://raw.githubusercontent.com/OliOli2013/SimpleIPTV_EPG/main/installer.sh"),
     ("📡 PP Channel Sync - Installer", "remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh"),
     ("📻 NeoRadio Online - Installer", "safe_ipk:https://github.com/OliOli2013/NeoRadio/releases/latest/download/enigma2-plugin-extensions-neoradio_all.ipk|^(enigma2-plugin-extensions-neoradio(?:online|-online)?|neoradio)$"),
@@ -2957,7 +2957,7 @@ def _get_levi45_available_version_sync():
             from urllib.request import Request, urlopen
         except ImportError:
             from urllib2 import Request, urlopen
-        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.1'})
+        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.5'})
         response = urlopen(request, timeout=7)
         content = response.read(16384)
         response.close()
@@ -4766,7 +4766,7 @@ FUNCTION_DESCRIPTIONS = {
         "⚙️ ServiceApp - Instalator": "Instaluje ServiceApp (alternatywny odtwarzacz) dla lepszej obsługi streamów IPTV.\nMoże wymagać restartu Enigma2 po instalacji.",
         "🛠 AJPanel - Instalator": "Instaluje AJPanel – zestaw narzędzi serwisowych i administracyjnych.\nPrzydatne do szybkiej diagnostyki i obsługi systemu.",
         "▶️ E2iPlayer Master - Instalacja/Aktualizacja": "Instaluje lub aktualizuje E2iPlayer (Master).\nDostarcza dostęp do wielu serwisów VOD/stream i narzędzi multimedialnych.",
-        "📅 EPG Import - Instalator": "Instaluje EPGImport – automatyczny import programu TV.\nPo instalacji skonfiguruj źródła EPG i harmonogram aktualizacji.",
+        "📅 EPG Import - Instalator": "Instaluje EPGImport z repozytorium systemu tunera. Jeśli są dostępne, dołącza źródła programu TV.\nPo instalacji skonfiguruj źródła EPG i harmonogram aktualizacji.",
         "📻 NeoRadio Online - Instalator": "Instaluje NeoRadio Online z najnowszej paczki GitHub.\nPo instalacji wykonuje restart GUI, aby wtyczka była od razu widoczna.",
         "📺 Bouquet Maker Xtream - Instalator": "Instaluje Bouquet Maker Xtream 1.76-20260510 z archiwum GitHub.\nPo skopiowaniu plików wykonuje restart Enigma2, aby plugin był widoczny w menu.",
         "🔄 S4aUpdater - Instalator": "Instaluje S4aUpdater do aktualizacji wybranych dodatków.\nUłatwia utrzymanie wtyczek w aktualnej wersji bez ręcznej instalacji.",
@@ -4847,7 +4847,7 @@ FUNCTION_DESCRIPTIONS = {
         "⚙️ ServiceApp - Installer": "Installs ServiceApp (alternative playback engine) for improved IPTV/stream handling.\nMay require Enigma2 restart after installation.",
         "🛠 AJPanel - Installer": "Installs AJPanel – a set of service/administration tools.\nUseful for quick maintenance and diagnostics.",
         "▶️ E2iPlayer Master - Install/Update": "Installs or updates E2iPlayer (Master).\nProvides access to multiple streaming/VOD sources and media tools.",
-        "📅 EPG Import - Installer": "Installs EPGImport for automatic EPG data import.\nAfter install, set sources and schedule periodic updates.",
+        "📅 EPG Import - Installer": "Installs EPGImport from the receiver feed, including guide sources when available.\nAfter install, set sources and schedule periodic updates.",
         "📻 NeoRadio Online - Installer": "Installs NeoRadio Online from the latest GitHub package.\nAfter installation it restarts the GUI so the plugin appears immediately.",
         "📺 Bouquet Maker Xtream - Installer": "Installs Bouquet Maker Xtream 1.76-20260510 from the GitHub archive.\nAfter copying files it restarts Enigma2 so the plugin appears in the menu.",
         "🔄 S4aUpdater - Installer": "Installs S4aUpdater to keep selected add-ons up to date.\nReduces manual package installs/updates.",
@@ -5363,8 +5363,8 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.4':
-                label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
+            if _read_local_version('') == '18.2.5':
+                label = ('Powrót do Stable 18.2.4' if lang == 'PL' else 'Restore Stable 18.2.4')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
                 try:
@@ -5718,29 +5718,29 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.4':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.4.' if pl else
-                                'Rollback is available only from AIO Panel 18.2.4.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.5':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.5.' if pl else
+                                'Rollback is available only from AIO Panel 18.2.5.', MessageBox.TYPE_INFO)
             return
-        text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
+        text = ('Przywrócić AIO Panel Stable 18.2.4?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
-                'Restore AIO Panel Stable 18.2.1?\n\nOnly the AIO Panel package will change. '
+                'Restore AIO Panel Stable 18.2.4?\n\nOnly the AIO Panel package will change. '
                 'Restart the GUI manually after a successful install.')
         _safe_messagebox_open_now(self.sess, text, MessageBox.TYPE_YESNO, timeout=0,
                                   on_close=self._do_stable_rollback, default=False)
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.4'):
+                or _read_local_version('') != '18.2.5'):
             return
         self._self_update_running = True
-        title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
+        title = 'Powrót do Stable 18.2.4' if self.lang == 'PL' else 'Restore Stable 18.2.4'
         script = os.path.join(PLUGIN_PATH, 'installer.sh')
 
         def finished(result):
             self._self_update_running = False
             pl = self.lang == 'PL'
-            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.1')
+            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.4')
             settings_saved = False
             # The installer verifies package metadata and post-install payload.
             # Do not switch channels on any partial or failed rollback.
@@ -5757,18 +5757,18 @@ class PanelAIO(Screen):
             if getattr(self, '_closed', True):
                 return
             if not verified:
-                message = ('Nie potwierdzono powrotu do 18.2.1. Log: /tmp/aio_github_update.log' if pl else
-                           'Rollback to 18.2.1 not verified. Log: /tmp/aio_github_update.log')
+                message = ('Nie potwierdzono powrotu do 18.2.4. Log: /tmp/aio_github_update.log' if pl else
+                           'Rollback to 18.2.4 not verified. Log: /tmp/aio_github_update.log')
                 show_message_compat(self.sess, message, MessageBox.TYPE_ERROR, timeout=16)
                 return
             self.update_info = None
             self.set_language(self.lang)
             if settings_saved:
-                message = ('Przywrócono 18.2.1 i kanał Stable. Uruchom ponownie GUI.' if pl else
-                           'Restored 18.2.1 and the Stable channel. Restart the GUI.')
+                message = ('Przywrócono 18.2.4 i kanał Stable. Uruchom ponownie GUI.' if pl else
+                           'Restored 18.2.4 and the Stable channel. Restart the GUI.')
             else:
-                message = ('Przywrócono 18.2.1. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
-                           'Restored 18.2.1. After restarting the GUI, select the Stable channel manually.')
+                message = ('Przywrócono 18.2.4. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
+                           'Restored 18.2.4. After restarting the GUI, select the Stable channel manually.')
             show_message_compat(self.sess, message, MessageBox.TYPE_INFO, timeout=16)
 
         run_command_in_background(self.sess, title, ['/bin/sh %s rollback' % _safe_shell_arg(script)],

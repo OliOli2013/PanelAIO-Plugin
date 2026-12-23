@@ -1,5 +1,2 @@
-AIO Panel 18.2.4 Stable
-• Wspólne paczki aktualizacji IPK i DEB dla obu źródeł.
-• Wybór AIOHD NEXT 5.0.0 lub testowej 5.1.0.
-• AIO Napisy PL w Moich projektach.
-• Poprawiona zgodność E2 Doctor z DPKG.
+AIO Panel 18.2.5 Stable
+EPG Import w sekcji EPG / Picony korzysta z repozytorium odbiornika. Na OpenPLi 10 Panel dołącza dostępny pakiet źródeł XMLTV i prawidłowo rozpoznaje status instalacji OPKG. Po instalacji uruchom ponownie GUI i wybierz źródła w EPGImport.

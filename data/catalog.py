@@ -10,6 +10,7 @@ except ImportError:
 # (id, PL description, EN description, tab, package alternatives)
 ROWS = [
  ('autotimer','AutoTimer — automatyczne nagrywanie','AutoTimer — automatic recordings','plugins',['enigma2-plugin-extensions-autotimer']),
+ ('epgimport','EPG Import — program TV z XMLTV','EPG Import — XMLTV guide','epg',['enigma2-plugin-extensions-epgimport']),
  ('epgrefresh','EPGRefresh — odświeżanie EPG','EPGRefresh — refresh EPG','epg',['enigma2-plugin-extensions-epgrefresh']),
  ('epgsearch','EPGSearch — wyszukiwanie audycji','EPGSearch — search events','epg',['enigma2-plugin-extensions-epgsearch']),
  ('emc','Enhanced Movie Center — nagrania','Enhanced Movie Center — recordings','plugins',['enigma2-plugin-extensions-enhancedmoviecenter']),

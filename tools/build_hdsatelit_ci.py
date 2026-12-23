@@ -26,7 +26,7 @@ PKG='enigma2-plugin-extensions-panelaio'
 REL='usr/lib/enigma2/python/Plugins/SystemPlugins/PanelAIO'
 REV='hds2'
 # Keep the epoch used by the HD Satelit feed. Older builds remain reproducible.
-FEED_EPOCH_REVISIONS={'18.2.4': ('1', 'r1'), '18.2.3': ('1', 'r1')}
+FEED_EPOCH_REVISIONS={'18.2.5': ('1', 'r1'), '18.2.4': ('1', 'r1'), '18.2.3': ('1', 'r1')}
 
 def edition_versions(version):
     epoch, revision=FEED_EPOCH_REVISIONS.get(version, ('', ''))
