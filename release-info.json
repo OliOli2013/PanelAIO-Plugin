@@ -1,5 +1,5 @@
 {
-  "tag": "18.2.5",
-  "title": "AIO Panel 18.2.5 Stable",
-  "notes": "AIO Panel 18.2.5 Stable. EPG Import w sekcji EPG / Picony korzysta z repozytorium odbiornika. Na OpenPLi 10 Panel dołącza dostępny pakiet źródeł XMLTV i prawidłowo rozpoznaje status instalacji OPKG. Po instalacji uruchom ponownie GUI i wybierz źródła w EPGImport."
+  "tag": "18.2.6",
+  "title": "AIO Panel 18.2.6 Stable",
+  "notes": "Na końcu zakładki „Listy kanałów” znajdziesz Vhannibal AutoSetting i katalog Ciefp. Vhannibal otwiera zainstalowaną wtyczkę lub pokazuje stronę autora i opcję QR. W Ciefp wybierasz zestaw satelitów i tryb instalacji. Nazwy list AIO Team nie powtarzają już autora i daty.\n\nPonowna aktualizacja oscam.srvid i oscam.srvid2 zachowuje różne wpisy o wspólnym identyfikatorze. Poprawiono zamykanie panelu i obsługę błędu uruchamiania operacji.\n\nPrzed instalacją wykonaj kopię list i konfiguracji. Po aktualizacji uruchom ponownie GUI. Z wersji 18.2.5-r1 przejdź na kanał Stable i sprawdź aktualizacje. Opcja „Powrót do Stable 18.2.5” służy wyłącznie do cofania wersji."
 }
