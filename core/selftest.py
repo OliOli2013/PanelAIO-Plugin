@@ -14,7 +14,7 @@ except Exception:
     except Exception:
         TRUSTED_REMOTE_SCRIPTS = set()
 
-VERSION = '18.2.5'
+VERSION = '18.2.6'
 
 
 def _read(path):
@@ -43,7 +43,7 @@ def run(root):
         'data/catalog.py', 'core/list_health.py', 'core/feed_inventory.py', 'core/password.py', 'install_feed_package.sh', 'install_fury_package.sh',
         'core/logger.py', 'core/result.py', 'core/action_registry.py',
         'core/action_dispatcher.py', 'core/activity.py', 'core/source_registry.py',
-        'core/plugin_state.py', 'core/selftest.py',
+        'core/plugin_state.py', 'core/selftest.py', 'core/channel_providers.py',
         'data/navigation.py', 'data/owned_projects.py', 'data/requested_installers.py', 'core/oscam_data.py',
         'ui/modern.py', 'ui/appearance.py', 'ui/media_list.py', 'core/skin_previews.py',
         'assets/previews/credits.txt', 'assets/previews/catalog.json', 'assets/previews/channel_samples.json',

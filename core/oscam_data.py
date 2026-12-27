@@ -143,7 +143,13 @@ def discover(kind, proc='/proc', roots=None):
 
 
 def merge_services(old, incoming):
-    updates = dict((line.split('|', 1)[0].upper(), line) for line in incoming.decode('utf-8').splitlines() if '|' in line)
+    # A CAID/SID pair can occur several times with different channel names.
+    # Match each occurrence in source order without moving interleaved rows.
+    updates = {}
+    for line in reversed(incoming.decode('utf-8').splitlines()):
+        if '|' in line and not line.lstrip().startswith(('#', ';')):
+            key = line.split('|', 1)[0].strip().upper()
+            updates.setdefault(key, []).append(line)
     try:
         text = old.decode('utf-8-sig')
     except UnicodeDecodeError:
@@ -151,12 +157,14 @@ def merge_services(old, incoming):
     lines = []
     for line in text.splitlines():
         key = line.split('|', 1)[0].strip().upper()
-        if not line.lstrip().startswith(('#', ';')) and key in updates:
-            lines.append(updates.pop(key))
-        else:
+        if '|' not in line or not updates.get(key):
             lines.append(line)
-    lines.extend(updates[key] for key in sorted(updates))
-    return ('\n'.join(lines).rstrip() + '\n').encode('utf-8')
+        else:
+            lines.append(updates[key].pop())
+        # A surplus local record can describe a different service. Keep it.
+    for key in sorted(updates):
+        lines.extend(reversed(updates[key]))
+    return ('\n'.join(lines) + '\n').encode('utf-8')
 
 
 def install(kind, prepared, targets):

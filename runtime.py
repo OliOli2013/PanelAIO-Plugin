@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.5
+Wersja 18.2.6
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.5")
+VER = _read_local_version("18.2.6")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -496,7 +496,7 @@ CUSTOM_UPDATES_MANIFEST_REMOTE = "https://raw.githubusercontent.com/OliOli2013/P
 
 DATE = str(datetime.date.today())
 # Stopka dynamiczna zależna od Pythona
-FOOT = "AIO {} | test | {} | AIO Team • Społeczność AIO • QR → | by Paweł Pawełek".format(VER, "Py3" if IS_PY3 else "Py2")
+FOOT = "AIO {} | stable | {} | AIO Team • Społeczność AIO • QR → | by Paweł Pawełek".format(VER, "Py3" if IS_PY3 else "Py2")
 
 # Legenda dla przycisków kolorowych
 LEGEND_PL_COLOR = r"\c00ff0000●\c00ffffff PL \c0000ff00●\c00ffffff EN \c00ffff00●\c00ffffff Restart GUI \c000000ff●\c00ffffff Aktualizuj  CH±: Kategorie  INFO: QR"
@@ -936,12 +936,16 @@ def run_command_in_background(session, title, cmd_list, callback_on_finish=None,
                 message += '\n\n' + ensure_unicode(result.get('stderr') or result.get('stdout') or '')[-800:]
             show_message_compat(session, message, MessageBox.TYPE_INFO if ok else MessageBox.TYPE_ERROR, timeout=0)
 
-    thread = Thread(target=command_thread)
     try:
-        thread.setDaemon(True)
-    except Exception:
-        pass
-    thread.start()
+        thread = Thread(target=command_thread)
+        thread.daemon = True
+        thread.start()
+    except Exception as exc:
+        # A receiver low on resources can refuse to start a thread. Do not
+        # leave the non-dismissible progress dialog open in that case.
+        state['result'] = {'success': False, 'returncode': 127, 'stdout': '',
+                           'stderr': ensure_unicode(exc), 'failed_command': '', 'commands': []}
+        on_finish_thread()
 
 # Funkcja konsoli (teraz używana do diagnostyki i instalatorów zewnętrznych)
 def console_screen_open(session, title, cmds_with_args, callback=None, close_on_finish=False):
@@ -2311,7 +2315,7 @@ COL_TITLES = {
 # === SORTOWANIE I FILTROWANIE LIST KANAŁÓW v14.0.1 ===
 # Repozytorium AIO pozostaje źródłem podstawowym. S4aUpdater uzupełnia je
 # wszystkimi listami z ostatnich 12 miesięcy. Listy Bzyk83 są wykluczone ze
-# wszystkich źródeł. Vhannibal pozostaje na końcu listy zgodnie z układem AIO.
+# wszystkich źródeł. Na końcu są osobne pozycje Vhannibal i Ciefp.
 CHANNEL_LIST_EXCLUDED_CREATORS = (
     u"bzyk83", u"bzyk 83", u"bzyk_83", u"bzyk-83",
     u"azman", u"az man", u"azman list", u"azman settings"
@@ -2351,8 +2355,9 @@ def _is_excluded_channel_list_item(name, action=""):
     return _channel_item_matches_creator(name, action, CHANNEL_LIST_EXCLUDED_CREATORS)
 
 
-def _is_vhannibal_channel_list_item(name, action=""):
-    return _channel_item_matches_creator(name, action, (u"vhannibal", u"vhanibal"))
+def _is_provider_archive(name, action):
+    return (action.startswith(('archive:', 's4archive:')) and
+            _channel_item_matches_creator(name, action, ('vhannibal', 'vhanibal', 'ciefp')))
 
 
 def _make_date_key(year, month=0, day=0):
@@ -2485,7 +2490,6 @@ def _dedupe_channel_lists(items):
 def _sort_channel_lists_v12(items):
     regular = []
     separators = []
-    vhannibal = []
     for index, item in enumerate(items or []):
         try:
             name, action = item[0], item[1]
@@ -2494,16 +2498,10 @@ def _sort_channel_lists_v12(items):
         if action == "SEPARATOR":
             separators.append((index, item))
             continue
-        row = (-_extract_channel_date_key(name, action), index, item)
-        if _is_vhannibal_channel_list_item(name, action):
-            vhannibal.append(row)
-        else:
-            regular.append(row)
+        regular.append((-_extract_channel_date_key(name, action), index, item))
     regular.sort(key=lambda row: (row[0], row[1]))
-    vhannibal.sort(key=lambda row: (row[0], row[1]))
     ordered = [row[2] for row in regular]
     ordered.extend([row[1] for row in separators])
-    ordered.extend([row[2] for row in vhannibal])
     return ordered
 
 
@@ -2532,10 +2530,23 @@ def _prepare_channel_lists_v1201(repo_lists, s4a_lists_full):
 
     # Repo is first, so an identical list from S4a does not replace the
     # maintained AIO copy. Every other current S4a creator remains visible.
-    return _sort_channel_lists_v12(_dedupe_channel_lists(repo_filtered + s4a_filtered))
+    rows = [row for row in repo_filtered + s4a_filtered if not _is_provider_archive(*row[:2])]
+    return _sort_channel_lists_v12(_dedupe_channel_lists(rows))
 
 
 # === FUNKCJE ŁADOWANIA DANYCH (GLOBALNE) ===
+
+def _format_repo_archive_title(name, author, version):
+    # Older manifests include the author and date in the title; newer ones
+    # leave author empty. Preserve the release date used for sorting and INFO.
+    if name.lower().startswith('aio team ') or author.lower() == 'aio team':
+        name = re.sub(r'^(?:Polska\s+|AIO Team\s+)+', '', name, flags=re.I)
+        name = re.sub(r'\s*(?:-\s*)?\(?(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})\)?$', '', name)
+        name = re.sub(r'\s*(?:-\s*)?AIO (?:Team|Panel)$', '', name, flags=re.I)
+        name = ' '.join(name.replace('(', ' ').replace(')', ' ').split())
+        return u'📡 AIO Team {} - ({})'.format(name, version)
+    return u'📡 {} - {} ({})'.format(name, author, version)
+
 
 def _get_lists_from_repo_sync(cache_only=False):
     manifest_url = "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Lists/main/manifest.json"
@@ -2601,7 +2612,7 @@ def _get_lists_from_repo_sync(cache_only=False):
                 lists_menu.append((menu_title, action))
             else:
                 version = ensure_unicode(item.get('version', '')).strip() or 'brak daty'
-                menu_title = '📡 {} - {} ({})'.format(name, author, version)
+                menu_title = _format_repo_archive_title(name, author, version)
                 action = 'archive:{}'.format(url)
                 lists_menu.append((menu_title, action))
                 channel_info.register(menu_title, action, name, author, version,
@@ -2884,6 +2895,7 @@ def _scan_channel_provider(key, loader, previous, apply):
         rows = list(previous)
     rows = [item for item in rows
             if not _is_excluded_channel_list_item(item[0], item[1])
+            and not _is_provider_archive(item[0], item[1])
             and _channel_item_is_recent(item, source='repo' if key == 'repo_lists' else 's4a')]
     # Check the latest releases first; the displayed order remains the
     # normal catalogue sort, independent of which HTTP request finishes first.
@@ -2957,7 +2969,7 @@ def _get_levi45_available_version_sync():
             from urllib.request import Request, urlopen
         except ImportError:
             from urllib2 import Request, urlopen
-        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.5'})
+        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.6'})
         response = urlopen(request, timeout=7)
         content = response.read(16384)
         response.close()
@@ -3330,6 +3342,7 @@ class AIOLoadingScreen(Screen):
         from Plugins.SystemPlugins.PanelAIO.core.feed_inventory import skin_packages
         candidates = [item for source, rows in (('repo', repo_lists), ('s4a', s4a_lists_full))
                       for item in rows if not _is_excluded_channel_list_item(item[0], item[1])
+                      and not _is_provider_archive(item[0], item[1])
                       and _channel_item_is_recent(item, source=source)]
         all_checked = filter_lists(candidates)
         checked_actions = set(item[1] for item in all_checked)
@@ -4785,6 +4798,8 @@ FUNCTION_DESCRIPTIONS = {
         ">>> Super Konfigurator (Pierwsza Instalacja)": "Automatyczna pierwsza konfiguracja tunera.\n\nWykonuje kolejno:\n- instalację listy kanałów (Polska 13E AIO Panel)\n- instalację obsługi Softcam\n- instalację OSCam-Emu, ustawienie jako aktywny softcam i uruchomienie\n- pobranie piconów (Transparent)\nNa końcu przeładowuje listę kanałów. Restart GUI wykonujesz ręcznie tylko wtedy, gdy jest potrzebny.",
         "🗑️ Menadżer Deinstalacji": "Odinstalowywanie pakietów z systemu",
         "🔎 Sprawdź aktualizacje zainstalowanych wtyczek": "Sprawdza zainstalowane wtyczki i pokazuje dwie sekcje aktualizacji: OPKG oraz GitHub/Custom.\nPozwala uruchomić aktualizację tylko dla pozycji, dla których wykryto nowszą wersję.",
+        "Vhannibal — AutoSetting": "Otwórz wtyczkę Vhannibal AutoSetting lub zobacz, jak pobrać listy z oficjalnej strony autora.",
+        "Ciefp — wybierz listę": "Wybierz układ satelitów z katalogu Ciefp. Po wybraniu listy zdecydujesz, czy zachować własne bukiety.",
         "📡 Aktualizuj satellites.xml": "Pobiera i aktualizuje satellites.xml w systemie.\nPrzydatne przy dodawaniu nowych transponderów; zalecany restart Enigmy2.",
         "🖼️ Pobierz Picony (wybierz satelitę)": "Wybiera paczkę piconów 13E, 19.2E lub 13E+19.2E, a następnie katalog docelowy.\nMożesz wybrać lokalizację domyślną albo urządzenie zewnętrzne; po zakończeniu zalecany jest restart GUI lub pełny restart przy większych zmianach.",
         "📊 Monitor Systemowy": "Podgląd wykorzystania CPU, RAM, temperatury",
@@ -4811,7 +4826,7 @@ FUNCTION_DESCRIPTIONS = {
         "⭐ Ulubione (0 = dodaj/usuń)": "Otwiera zapisane Ulubione. Zaznacz dowolną funkcję w panelu i naciśnij 0, aby dodać ją lub usunąć z Ulubionych.",
         "🕘 Ostatnio używane": "Pokazuje lokalną historię ostatnio uruchamianych funkcji AIO i pozwala uruchomić je ponownie.",
         "🩺 Sprawdź źródła AIO": "Sprawdza dostępność głównych źródeł aktualizacji i zatwierdzonych instalatorów bez instalowania czegokolwiek.",
-        "🧭 Kanał aktualizacji Stable/Test": "Wybiera kanał aktualizacji AIO Panel. Stable korzysta z gałęzi main; Test jest przygotowany dla przyszłej gałęzi test.",
+        "🧭 Kanał aktualizacji Stable/Test": "Wybiera kanał aktualizacji AIO Panel. Stable korzysta z gałęzi main; Test / Beta korzysta z gałęzi test.",
         "🧪 Test zgodności systemu": "Generuje lokalny raport zgodności: Python, narzędzia systemowe, certyfikaty CA, pamięć flash i podstawowe zależności AIO.",
         "💡 Tip dnia AIO": "Wyświetla praktyczną wskazówkę dnia dotyczącą obsługi AIO Panel i konserwacji systemu.",
         "📜 Lokalny changelog": "Otwiera lokalny changelog z paczki wtyczki – działa także wtedy, gdy GitHub jest chwilowo niedostępny.",
@@ -4865,6 +4880,8 @@ FUNCTION_DESCRIPTIONS = {
         "✨ Super Setup Wizard (First Installation)": "First time tuner setup assistant",
         ">>> Super Setup Wizard (First Installation)": "Automatic first-time receiver setup.\n\nRuns in order:\n- install channel list (Polska 13E AIO Panel)\n- install Softcam support\n- install OSCam-Emu, select it as the active softcam and start it\n- download picons (Transparent)\nFinally reloads the channel list. Restart the GUI manually only if required.",
         "🗑️ Uninstallation Manager": "Uninstall packages from system",
+        "Vhannibal — AutoSetting": "Open Vhannibal AutoSetting or see how to get lists from the official website.",
+        "Ciefp — select a list": "Choose a satellite combination from Ciefp. You can keep your own bouquets or replace the list.",
         "📡 Update satellites.xml": "Downloads and updates satellites.xml in your system.\nRecommended after changes: restart Enigma2 for full effect.",
         "🖼️ Download Picons (choose satellite)": "Choose picons for 13E, 19.2E or 13E+19.2E, then select the target directory.\nYou can keep the default path or choose an external device; GUI restart or a full reboot is recommended after larger changes.",
         "📊 System Monitor": "View CPU, RAM, temperature usage",
@@ -4891,7 +4908,7 @@ FUNCTION_DESCRIPTIONS = {
         "⭐ Favorites (0 = add/remove)": "Opens saved Favorites. Highlight any function and press 0 to add or remove it.",
         "🕘 Recently used": "Shows a local history of recently executed AIO actions and lets you run them again.",
         "🩺 Check AIO sources": "Checks the availability of core update endpoints and approved installers without installing anything.",
-        "🧭 Update channel Stable/Test": "Selects the AIO Panel update channel. Stable uses main; Test is prepared for a future test branch.",
+        "🧭 Update channel Stable/Test": "Selects the AIO Panel update channel. Stable uses main; Test / Beta uses the test branch.",
         "🧪 System compatibility check": "Builds a local compatibility report: Python, system tools, CA certificates, flash space and core AIO dependencies.",
         "💡 AIO tip of the day": "Shows a practical daily tip for using AIO Panel and keeping the receiver in good shape.",
         "📜 Local changelog": "Opens the bundled local changelog – useful when GitHub is temporarily unreachable.",
@@ -5228,6 +5245,8 @@ class PanelAIO(Screen):
         self._apply_focus()
     def update_function_description(self):
         """Aktualizuje opis funkcji na podstawie zaznaczonego elementu"""
+        if getattr(self, '_closed', False) or 'function_description' not in self:
+            return
         try:
             data_list = self.tabs[self.active_tab][1] if self.tabs and self.active_tab < len(self.tabs) else []
             if not data_list:
@@ -5282,8 +5301,8 @@ class PanelAIO(Screen):
             self["function_description"].setText(description)
 
         except Exception as e:
-            # W przypadku błędu po prostu wyczyść opis
-            self["function_description"].setText("")
+            if not getattr(self, '_closed', False) and 'function_description' in self:
+                self["function_description"].setText("")
 
     def menu_up(self):
         """Nawigacja UP zgodna z focusem (sidebar/content)."""
@@ -5363,8 +5382,8 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.5':
-                label = ('Powrót do Stable 18.2.4' if lang == 'PL' else 'Restore Stable 18.2.4')
+            if _read_local_version('') == '18.2.6':
+                label = ('Powrót do Stable 18.2.5' if lang == 'PL' else 'Restore Stable 18.2.5')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
                 try:
@@ -5708,7 +5727,7 @@ class PanelAIO(Screen):
                 configfile.save()
             msg = ('Kanał aktualizacji ustawiono na: %s.' % value if self.lang == 'PL' else 'Update channel set to: %s.' % value)
             if value == 'test':
-                msg += ('\nKanał testowy zadziała po opublikowaniu gałęzi test w repozytorium.' if self.lang == 'PL' else '\nThe test channel becomes active when the test branch is published in the repository.')
+                msg += ('\nWersje testowe mogą być starsze od stabilnych.' if self.lang == 'PL' else '\nTest builds may be older than stable releases.')
             show_message_compat(self.sess, msg, MessageBox.TYPE_INFO, timeout=9)
         except Exception as exc:
             _log_exception('update channel save', exc)
@@ -5718,29 +5737,29 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.5':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.5.' if pl else
-                                'Rollback is available only from AIO Panel 18.2.5.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.6':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.6.' if pl else
+                                'Rollback is available only from AIO Panel 18.2.6.', MessageBox.TYPE_INFO)
             return
-        text = ('Przywrócić AIO Panel Stable 18.2.4?\n\nZmieni się tylko pakiet AIO Panel. '
+        text = ('Przywrócić AIO Panel Stable 18.2.5?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
-                'Restore AIO Panel Stable 18.2.4?\n\nOnly the AIO Panel package will change. '
+                'Restore AIO Panel Stable 18.2.5?\n\nOnly the AIO Panel package will change. '
                 'Restart the GUI manually after a successful install.')
         _safe_messagebox_open_now(self.sess, text, MessageBox.TYPE_YESNO, timeout=0,
                                   on_close=self._do_stable_rollback, default=False)
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.5'):
+                or _read_local_version('') != '18.2.6'):
             return
         self._self_update_running = True
-        title = 'Powrót do Stable 18.2.4' if self.lang == 'PL' else 'Restore Stable 18.2.4'
+        title = 'Powrót do Stable 18.2.5' if self.lang == 'PL' else 'Restore Stable 18.2.5'
         script = os.path.join(PLUGIN_PATH, 'installer.sh')
 
         def finished(result):
             self._self_update_running = False
             pl = self.lang == 'PL'
-            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.4')
+            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.5')
             settings_saved = False
             # The installer verifies package metadata and post-install payload.
             # Do not switch channels on any partial or failed rollback.
@@ -5757,18 +5776,18 @@ class PanelAIO(Screen):
             if getattr(self, '_closed', True):
                 return
             if not verified:
-                message = ('Nie potwierdzono powrotu do 18.2.4. Log: /tmp/aio_github_update.log' if pl else
-                           'Rollback to 18.2.4 not verified. Log: /tmp/aio_github_update.log')
+                message = ('Nie potwierdzono powrotu do 18.2.5. Log: /tmp/aio_github_update.log' if pl else
+                           'Rollback to 18.2.5 not verified. Log: /tmp/aio_github_update.log')
                 show_message_compat(self.sess, message, MessageBox.TYPE_ERROR, timeout=16)
                 return
             self.update_info = None
             self.set_language(self.lang)
             if settings_saved:
-                message = ('Przywrócono 18.2.4 i kanał Stable. Uruchom ponownie GUI.' if pl else
-                           'Restored 18.2.4 and the Stable channel. Restart the GUI.')
+                message = ('Przywrócono 18.2.5 i kanał Stable. Uruchom ponownie GUI.' if pl else
+                           'Restored 18.2.5 and the Stable channel. Restart the GUI.')
             else:
-                message = ('Przywrócono 18.2.4. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
-                           'Restored 18.2.4. After restarting the GUI, select the Stable channel manually.')
+                message = ('Przywrócono 18.2.5. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
+                           'Restored 18.2.5. After restarting the GUI, select the Stable channel manually.')
             show_message_compat(self.sess, message, MessageBox.TYPE_INFO, timeout=16)
 
         run_command_in_background(self.sess, title, ['/bin/sh %s rollback' % _safe_shell_arg(script)],
@@ -6940,7 +6959,85 @@ class PanelAIO(Screen):
                 shutil.rmtree(work, ignore_errors=True)
         run_command_in_background(self.sess, title, [_download_shell_command(url, staged, 'file')], callback_on_finish=finished)
 
-    # --- NOWA, NAPRAWIONA FUNKCJA SRVID (Źródło: Aktualne repozytoria) ---
+    # Channel list providers (loaded on demand)
+    def open_vhannibal(self):
+        from Plugins.SystemPlugins.PanelAIO.core.channel_providers import VHANNIBAL_SITE, vhannibal_plugin
+        pl = self.lang == 'PL'
+        reason = (u'Nie znaleziono wtyczki Vhannibal AutoSetting.' if pl else
+                  u'Vhannibal AutoSetting was not found.')
+        try:
+            from Components.PluginComponent import plugins
+            plugin = vhannibal_plugin(plugins.getPlugins(PluginDescriptor.WHERE_PLUGINMENU))
+            if plugin is not None:
+                plugin(session=self.sess)
+                return
+        except Exception as exc:
+            _log_exception('Vhannibal AutoSetting', exc)
+            reason = (u'Nie udało się otworzyć Vhannibal AutoSetting.' if pl else
+                      u'Could not open Vhannibal AutoSetting.')
+        info = (u'Sprawdź dodatki w swoim systemie Enigma2. Po instalacji AutoSetting '
+                u'uruchom ponownie GUI.\n\nListy Hot Bird, Dual Feed, Motor i Multi znajdziesz '
+                u'u autora. Niebieski przycisk: kod QR.' if pl else
+                u'Check your Enigma2 plugin feed. Restart the GUI after installing AutoSetting.'
+                u'\n\nHot Bird, Dual Feed, Motor and Multi lists are on the official website. Blue: QR code.')
+        text = u'%s\n\n%s\n%s' % (reason, info, VHANNIBAL_SITE)
+        try:
+            from Plugins.SystemPlugins.PanelAIO.ui.screens.connect import AIOConnectTextScreen
+            self.sess.open(AIOConnectTextScreen, 'Vhannibal AutoSetting', text, qr_url=VHANNIBAL_SITE)
+        except Exception:
+            show_message_compat(self.sess, ensure_str(text), MessageBox.TYPE_INFO, timeout=0)
+
+    def open_ciefp(self):
+        from Plugins.SystemPlugins.PanelAIO.core.channel_providers import CIEFP_API, ciefp_choices
+        if self._closed or getattr(self, '_ciefp_loading', False):
+            return
+        self._ciefp_loading = True
+        start_tab = self.active_tab
+        previous = self['update_status'].getText()
+        notice = 'Pobieram katalog Ciefp…' if self.lang == 'PL' else 'Loading Ciefp…'
+        self['update_status'].setText(notice)
+
+        def loaded(rows):
+            self._ciefp_loading = False
+            if self._closed:
+                return
+            if self['update_status'].getText() == notice:
+                self['update_status'].setText(previous)
+            if self.active_tab != start_tab or not getattr(self, 'execing', True):
+                return
+            if not rows:
+                show_message_compat(self.sess, ('Katalog Ciefp niedostępny. Spróbuj ponownie później.'
+                                    if self.lang == 'PL' else 'Ciefp catalogue unavailable. Please try again later.'),
+                                    MessageBox.TYPE_ERROR)
+                return
+
+            def choose(row):
+                if self._closed or not row or row not in rows:
+                    return
+                # The standard installer asks preserve/replace/cancel before
+                # downloading and validates the selected archive before writing.
+                install_archive(self.sess, 'Ciefp ' + row[0], row[1],
+                                callback_on_finish=self.reload_settings_python, action_type='channels')
+
+            self.sess.openWithCallback(choose, ChoiceBox, list=rows,
+                                       title=('Ciefp — wybierz listę' if self.lang == 'PL' else 'Ciefp — select a list'))
+
+        def worker():
+            rows = []
+            try:
+                items = ciefp_choices(_fetch_json_url(CIEFP_API, timeout=10, tries=1))
+                rows = [(ensure_str(title), ensure_str(url)) for title, url in items]
+            except Exception as exc:
+                _log_exception('Ciefp catalogue', exc)
+            reactor.callFromThread(loaded, rows)
+
+        try:
+            thread = Thread(target=worker)
+            thread.daemon = True
+            thread.start()
+        except Exception:
+            loaded([])
+
     def _update_oscam_data(self, kind, urls, title):
         prepare_tmp_dir()
         token = '%s_%s' % (os.getpid(), int(time.time() * 1000))

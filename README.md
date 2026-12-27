@@ -1,12 +1,18 @@
-# AIO Panel 18.2.5 Stable
+# AIO Panel 18.2.6 Stable
 
-[Wydanie 18.2.5 · 23.12.2026](https://aio-iptv-projekt.pages.dev/plugin-aio-panel) · [Archiwum dokumentacji](docs/archive/README.md)
+[Wydanie 18.2.6 · 27.12.2026](https://github.com/OliOli2013/PanelAIO-Plugin/releases/tag/18.2.6) · [Archiwum dokumentacji](docs/archive/README.md)
 
 **AIO Napisy PL** w tym wydaniu Panelu instaluje wersję 1.0.0. Do tłumaczenia bez Groq wybierz [AIO Napisy PL 2.0.0](https://aio-iptv-projekt.pages.dev/plugin-aio-napisy-pl) i uruchom AIO Local na komputerze.
 
 Centrum narzędzi AIO Team dla odbiorników **Enigma2**. Autor: **Paweł Pawełek**. Interfejs po polsku i angielsku.
 
-## Co się zmieniło w 18.2.5
+## Co się zmieniło w 18.2.6
+
+Na końcu zakładki „Listy kanałów” znajdziesz Vhannibal AutoSetting i katalog Ciefp. Vhannibal otwiera zainstalowaną wtyczkę lub pokazuje stronę autora i opcję QR. W Ciefp wybierasz zestaw satelitów i tryb instalacji. Nazwy list AIO Team nie powtarzają już autora i daty.
+
+Ponowna aktualizacja oscam.srvid i oscam.srvid2 zachowuje różne wpisy o wspólnym identyfikatorze. Poprawiono zamykanie panelu i obsługę błędu uruchamiania operacji.
+
+## Zmiany w 18.2.5
 
 EPG Import w sekcji EPG / Picony korzysta z repozytorium odbiornika. Na OpenPLi 10 Panel dołącza dostępny pakiet źródeł XMLTV i prawidłowo rozpoznaje status instalacji OPKG. Po instalacji uruchom ponownie GUI i wybierz źródła w EPGImport. Instalacja przez Panel nie wymusza restartu ani usuwania poprzedniej konfiguracji.
 
@@ -20,19 +26,19 @@ Wybór skórki jest ręczny. Wersja 5.1.0-r0 wymaga testów na odbiorniku. Obie 
 - **Softcam / OSCam.** Dodano OSCam Master Zeroconf z feedu tunera. Przy nim oraz przy NCam Panel pokazuje numer wydania dostępnego w danym systemie, zamiast ogólnej etykiety „najnowszy”.
 - **Moje projekty.** INFO pokazuje status, dostępne wydanie i zgodność NeoRadio, PiconUpdatera oraz E2 Doctor.
 - **Raport po nieudanej instalacji.** Można go przejrzeć i zapisać lokalnie. Panel nie wysyła raportu automatycznie.
-- **Powrót do poprzedniego Stable.** Z menu można ręcznie przywrócić 18.2.4. Powrót zmienia tylko pakiet AIO Panel.
+- **Powrót do poprzedniego Stable.** Z menu można ręcznie przywrócić 18.2.5. Powrót zmienia tylko pakiet AIO Panel.
 
 To wydanie dotyczy standardowego AIO Panel. Nie zmienia wariantu HD Satelit ani zawartości list AIO Team.
 
 ## Instalacja i aktualizacja
 
-Z pilota wybierz **AIO / Aktualizacje → Kanał aktualizacji → Stable**, potem **Aktualizacja Wtyczki**. Po instalacji uruchom ponownie GUI. Dotyczy to także przejścia z kanału Test/Beta.
+Przed zmianami zrób kopię list kanałów i konfiguracji. Wybierz **AIO / Aktualizacje → Kanał aktualizacji Stable/Test → Stable (zalecany)**. Naciśnij niebieski przycisk **Aktualizacja** i potwierdź wersję **18.2.6**. Po instalacji uruchom ponownie GUI. Przy przejściu z bety 18.2.5-r1 nie wybieraj opcji „Powrót do Stable 18.2.5”.
 
 Do ręcznej instalacji wybierz pakiet odpowiedni dla systemu tunera:
 
-- [IPK (OPKG)](release/enigma2-plugin-extensions-panelaio_18.2.5_all.ipk)
-- [DEB (DPKG)](release/enigma2-plugin-extensions-panelaio_18.2.5_all.deb)
+- [IPK (OPKG)](release/enigma2-plugin-extensions-panelaio_18.2.6_all.ipk)
+- [DEB (DPKG)](release/enigma2-plugin-extensions-panelaio_18.2.6_all.deb)
 
-Powrót: **AIO / Aktualizacje → Powrót do Stable 18.2.4**, potwierdź i po zakończeniu uruchom ponownie GUI.
+Powrót: **AIO / Aktualizacje → Powrót do Stable 18.2.5**, potwierdź i po zakończeniu uruchom ponownie GUI.
 
-[Zmiany 18.2.5](changelog.txt) · [Historia wydań](docs/changelog-history.txt) · [Sumy SHA-256](SHA256SUMS.txt) · [Pochodzenie zdjęć](assets/previews/gallery-credits.txt) · [Licencja ikon](assets/icons/LICENSE-Fluent.txt) · [Zgłoszenia](https://github.com/OliOli2013/PanelAIO-Plugin/issues)
+[Zmiany 18.2.6](changelog.txt) · [Historia wydań](docs/changelog-history.txt) · [Sumy SHA-256](SHA256SUMS.txt) · [Pochodzenie zdjęć](assets/previews/gallery-credits.txt) · [Licencja ikon](assets/icons/LICENSE-Fluent.txt) · [Zgłoszenia](https://github.com/OliOli2013/PanelAIO-Plugin/issues)

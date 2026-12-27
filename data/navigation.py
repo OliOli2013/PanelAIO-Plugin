@@ -26,7 +26,7 @@ ACTIONS = {
     'system': 'AIO_APPEARANCE SUPER_SETUP_WIZARD TOGGLE_MENU_VISIBILITY CRON_MANAGER SERVICE_MANAGER SETUP_AUTO_RAM CLEAR_TMP_CACHE SMART_CLEANUP CLEAR_RAM_CACHE CLEAR_FTP_PASS SET_SYSTEM_PASSWORD',
     'diagnostics': 'SYSTEM_MONITOR LOG_VIEWER SYSTEM_INFO POSTINSTALL_REPAIR AIO_SOURCE_HEALTH COMPATIBILITY_CHECK NETWORK_DIAGNOSTICS FREE_SPACE_DISPLAY AIO_CONNECT_DIAGNOSTICS AIO_CONNECT_REPORT',
     'connect': 'AIO_CONNECT_REPORT_QR AIO_CONNECT_SITE_QR AIO_CONNECT_JOIN_COMMUNITY AIO_CONNECT_PRIVACY AIO_CONNECT_COMMUNITY_QR',
-    'channels': 'UPDATE_SATELLITES_XML',
+    'channels': 'UPDATE_SATELLITES_XML LIST_VHANNIBAL LIST_CIEFP',
     'plugins': 'INSTALL_FURY_SKIN UNINSTALL_MANAGER FEED_MANAGER INSTALL_S4AUPDATER INSTALL_MYUPDATER INSTALL_J00ZEK_REPO',
     'iptv': 'INSTALL_IPTV_DREAM INSTALL_SERVICEAPP IPTV_DEPS INSTALL_E2IPLAYER INSTALL_BMX_SAFE INSTALL_E2KODI INSTALL_ESTALKER_SAFE INSTALL_JEDI_GITHUB',
     'adult': 'INSTALL_ADULT_XXX INSTALL_PHUB',
@@ -67,4 +67,10 @@ def build_tabs(lang, channel_lists, softcam, tools, skins, diagnostics):
         for item in items:
             if item[1] != 'SEPARATOR' and item[1] not in PROJECT_ACTIONS:
                 groups[classify(item[1])].append(item)
+    # Keep provider pickers below the refresh message and satellites.xml, even
+    # when the ordinary archive catalogue is unavailable.
+    groups['channels'].extend([
+        ('Vhannibal — AutoSetting', 'CMD:LIST_VHANNIBAL'),
+        ('Ciefp — wybierz listę' if lang == 'PL' else 'Ciefp — select a list', 'CMD:LIST_CIEFP'),
+    ])
     return [(pl if lang == 'PL' else en, groups[key]) for key, pl, en in TITLES if groups[key]]
