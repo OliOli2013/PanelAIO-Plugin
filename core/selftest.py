@@ -14,7 +14,7 @@ except Exception:
     except Exception:
         TRUSTED_REMOTE_SCRIPTS = set()
 
-VERSION = '18.2.2-r10'
+VERSION = '18.2.5-r1'
 
 
 def _read(path):
@@ -43,7 +43,7 @@ def run(root):
         'data/catalog.py', 'core/list_health.py', 'core/feed_inventory.py', 'core/password.py', 'install_feed_package.sh', 'install_fury_package.sh',
         'core/logger.py', 'core/result.py', 'core/action_registry.py',
         'core/action_dispatcher.py', 'core/activity.py', 'core/source_registry.py',
-        'core/plugin_state.py', 'core/selftest.py',
+        'core/plugin_state.py', 'core/selftest.py', 'core/channel_providers.py',
         'data/navigation.py', 'data/owned_projects.py', 'data/requested_installers.py', 'core/oscam_data.py',
         'ui/modern.py', 'ui/appearance.py', 'ui/media_list.py', 'core/skin_previews.py',
         'assets/previews/credits.txt', 'assets/previews/catalog.json', 'assets/previews/channel_samples.json',
@@ -81,7 +81,7 @@ def run(root):
             if ('def %s(' % method) not in runtime:
                 errors.append('runtime method missing: %s' % method)
         # Dedicated installers must not regress back to the generic direct action payload.
-        if '"🔄 MyUpdater v5.1 - Instalator", "remote_script:' in runtime:
+        if '"🔄 MyUpdater v5.2 - Instalator", "remote_script:' in runtime:
             errors.append('MyUpdater still uses generic remote_script action')
         if '"🖼️ Picon Updater - Instalator (Picony)", "remote_script:' in runtime:
             errors.append('PiconUpdater still uses generic remote_script action')
@@ -148,7 +148,7 @@ def run(root):
             errors.append('duplicate owned project actions may remain in other tabs')
         for repo in ('IPTV-Dream-Plugin', 'MyUpdater-Plugin', 'PiconUpdater',
                      'SimpleIPTV_EPG', 'NeoRadio', 'PPChannelSync-Plugin',
-                     'E2-Doctor-Plugin', 'AIOHD-NEXT-Skin', 'OpenCamView-Plugin'):
+                     'E2-Doctor-Plugin', 'AIOHD-NEXT-Skin', 'AIO-Napisy-PL', 'OpenCamView-Plugin'):
             if repo not in owned:
                 errors.append('owned repository missing: %s' % repo)
     except Exception as exc:

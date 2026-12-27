@@ -1,12 +1,12 @@
 #!/bin/sh
-# AIO Panel 17.0.0 package updater. Compatible with the 16.0.0 validator.
+# AIO Panel package updater: Stable, Test/Beta and pinned rollback.
 set -u
 
 REPO='OliOli2013/PanelAIO-Plugin'
 BRANCH="${1:-main}"
-ROLLBACK_FROM='18.2.2-r10'
-ROLLBACK_TO='18.2.1'
-ROLLBACK_REF='16f348418de708cfca03b19b6f5f575ebe2f06f5'
+ROLLBACK_FROM='18.2.5-r1'
+ROLLBACK_TO='18.2.5'
+ROLLBACK_REF='0bfcdb6b11b7fa8b2c2b4a4a59d8451dca73e9f9'
 
 case "$BRANCH" in
     main|test|rollback) ;;
@@ -211,11 +211,11 @@ else
     fi
 fi
 # Refuse the explicit downgrade unless BOTH the installed package and the
-# payload on disk are exactly the supported beta. Check while holding locks.
+# payload on disk are exactly the supported release. Check while holding locks.
 if [ "$BRANCH" = rollback ]; then
     CURRENT_FILE=$(cat "$DST/version.txt" 2>/dev/null || true)
     [ "$CURRENT" = "$ROLLBACK_FROM" ] && [ "$CURRENT_FILE" = "$ROLLBACK_FROM" ] \
-        || fail 'Rollback is only allowed from the supported installed beta'
+        || fail 'Rollback is only allowed from the supported installed release'
 fi
 
 printf '[AIO] Installing %s\n' "$VERSION" | tee -a "$LOG"

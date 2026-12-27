@@ -1,5 +1,5 @@
 #!/bin/sh
-# AIO Panel 18.2.2-r10 — release builder for GitKraken/Linux.
+# AIO Panel 18.2.5-r1 — release builder for GitKraken/Linux.
 # Creates real OPKG-compatible .ipk and dpkg-compatible .deb packages.
 set -eu
 export PYTHONDONTWRITEBYTECODE=1
@@ -7,7 +7,7 @@ export LC_ALL=C
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1795132800}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VERSION=$(tr -d '\r\n ' < "$ROOT/version.txt")
-[ "$VERSION" = 18.2.2-r10 ] || { echo 'Expected AIO Panel 18.2.2-r10' >&2; exit 1; }
+[ "$VERSION" = 18.2.5-r1 ] || { echo 'Expected AIO Panel 18.2.5-r1' >&2; exit 1; }
 PKG=enigma2-plugin-extensions-panelaio
 OUTDIR="$ROOT/release"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/panelaio18-build.XXXXXX")
@@ -23,7 +23,7 @@ for F in "$ROOT"/*.py "$ROOT"/*.sh "$ROOT"/*.png "$ROOT"/*.jpg "$ROOT"/*.txt "$R
     [ -f "$F" ] || continue
     N=$(basename "$F")
     case "$N" in
-        SHA256SUMS.txt|TEST_*|AIO_18*|GITKRAKEN_*|build_ipk.sh|build_deb.sh) continue ;;
+        SHA256SUMS.txt|TEST_*|AIO_18*|GITKRAKEN_*|release-info.json|build_ipk.sh|build_deb.sh) continue ;;
     esac
     cp -a "$F" "$DST/$N"
 done
@@ -50,6 +50,9 @@ python3 "$ROOT/tests/test_project_status.py"
 python3 "$ROOT/tests/test_install_report.py"
 python3 "$ROOT/tests/test_beta_rollback.py"
 python3 "$ROOT/tests/test_skin_feed.py"
+python3 "$ROOT/tests/test_epgimport_feed.py"
+python3 "$ROOT/tests/test_oscam_service_merge.py"
+python3 "$ROOT/tests/test_channel_providers.py"
 python3 "$ROOT/tests/test_visual_18_2.py" "$DST"
 if [ -n "${AIO_TEST_PYTHON2:-}" ]; then
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_dashboard.py"

@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.2-r10",
+  "version": "18.2.5-r1",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "test",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r10_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.5-r1_all.ipk",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.5-r1_all.deb",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/installer.sh",
-  "changelog": "AIO Panel 18.2.2 RC10: menu jest przygotowywane pod widoczną czołówką. Panel przejmuje ekran bez powrotu do obrazu TV po drodze.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/test/release/enigma2-plugin-extensions-panelaio_18.2.2-r10_all.deb"
+  "changelog": "Listy kanałów: Vhannibal AutoSetting i katalog Ciefp na końcu. Jedna nazwa AIO Team i jedna data. Ochrona wpisów o wspólnym identyfikatorze w oscam.srvid i oscam.srvid2. Powrót do 18.2.5 w sekcji AIO / Aktualizacje."
 }

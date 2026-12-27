@@ -14,9 +14,10 @@ import subprocess
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STABLE = '18.2.1'
-BETA = '18.2.2-r10'
-PIN = '16f348418de708cfca03b19b6f5f575ebe2f06f5'
+PREVIOUS = '18.2.5'
+STABLE = '18.2.6'
+BETA = '18.2.5-r1'
+PIN = '0bfcdb6b11b7fa8b2c2b4a4a59d8451dca73e9f9'
 
 HELPER = '''aio_acquire_lock() { AIO_LOCK_DIR="$1"; printf 'lock %s\\n' "$1" >> "$TRACE"; }
 aio_release_lock() { printf 'unlock %s\\n' "$AIO_LOCK_DIR" >> "$TRACE"; }
@@ -30,6 +31,7 @@ PROVIDER = '''#!/bin/sh
 printf 'get %s\\n' "$1" >> "$TRACE"
 case "$1" in
     https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/*) ;;
+    https://github.com/OliOli2013/PanelAIO-Plugin/releases/download/*) printf 'verified fallback' > "$2"; exit 0 ;;
     *) exit 91 ;;
 esac
 case "$1" in
@@ -57,7 +59,7 @@ printf 'opkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
     list-installed) printf 'enigma2-plugin-extensions-panelaio - %s\\n' "$(cat "$DB")" ;;
     status) printf 'Status: install ok installed\\n' ;;
-    compare-versions) [ "$2" = 18.2.2-r10 ] && [ "$4" = 18.2.1 ] ;;
+    compare-versions) { [ "$2" = 18.2.6 ] || [ "$2" = 18.2.5-r1 ]; } && [ "$4" = 18.2.5 ] ;;
     --force-downgrade|--force-reinstall)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;
@@ -67,7 +69,7 @@ esac
 DPKG = '''#!/bin/sh
 printf 'dpkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
-    --compare-versions) [ "$2" = 18.2.2-r10 ] && [ "$4" = 18.2.1 ] ;;
+    --compare-versions) { [ "$2" = 18.2.6 ] || [ "$2" = 18.2.5-r1 ]; } && [ "$4" = 18.2.5 ] ;;
     --force-downgrade|-i)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;
@@ -134,31 +136,44 @@ def shell_case(root, scenario, branch, before, target, manager='opkg',
 
 
 def exercise_shell(root):
-    code, out, events = shell_case(root, 'test-update', 'test', STABLE, BETA)
-    assert code == 0 and 'Verified version ' + BETA in out, out
-    assert '/test/version.txt' in events and 'opkg --force-reinstall install ' in events
-    assert '--force-downgrade' not in events
-    code, out, events = shell_case(root, 'normal-downgrade', 'main', BETA, STABLE)
-    assert code != 0 and 'Installed package is newer' in out and ' --force-' not in events, (out, events)
     for manager in ('opkg', 'dpkg'):
-        code, out, events = shell_case(root, 'rollback-' + manager, 'rollback', BETA, STABLE, manager)
-        assert code == 0 and 'Verified version ' + STABLE in out, out
+        for index, before in enumerate((PREVIOUS, BETA, '18.2.3')):
+            code, out, events = shell_case(root, 'stable-upgrade-%s-%s' % (manager, index),
+                                            'main', before, STABLE, manager)
+            assert code == 0 and 'Verified version ' + STABLE in out, out
+            assert '/main/version.txt' in events and '--force-downgrade' not in events, events
+        for bad in (False, True):
+            code, out, events = shell_case(root, 'fallback-%s-%s' % (manager, bad), 'main', '18.2.3', STABLE, manager, unavailable=True, bad_hash=bad)
+            assert '/releases/download/' + STABLE in events, events
+            if bad:
+                assert code != 0 and 'Checksum mismatch' in out and ' --force-' not in events, out
+            else:
+                assert code == 0 and 'Verified version ' + STABLE in out, out
+        code, out, events = shell_case(root, 'rollback-' + manager, 'rollback', BETA, PREVIOUS, manager)
+        assert code == 0 and 'Verified version ' + PREVIOUS in out, out
         assert ('/' + PIN + '/version.txt') in events and ('/' + PIN + '/SHA256SUMS.txt') in events, events
         assert manager + ' --force-downgrade ' in events and '--force-reinstall' not in events, events
         assert events.index('lock opkg') < events.index(manager + ' --force-downgrade '), events
         assert 'unlock opkg' in events and 'unlock plugin_update' in events, events
+
+    code, out, events = shell_case(root, 'test-update', 'test', PREVIOUS, BETA)
+    assert code == 0 and 'Verified version ' + BETA in out, out
+    assert '/test/version.txt' in events and 'opkg --force-reinstall install ' in events
+    assert '--force-downgrade' not in events
+    code, out, events = shell_case(root, 'normal-downgrade', 'main', STABLE, PREVIOUS)
+    assert code != 0 and 'Installed package is newer' in out and ' --force-' not in events, (out, events)
     for name, branch, before, target, kwargs, expected in (
-            ('wrong-current', 'rollback', '18.2.3', STABLE, {}, 'only allowed'),
-            ('wrong-files', 'rollback', BETA, STABLE, {'before_disk': '18.2.3'}, 'only allowed'),
-            ('wrong-target', 'rollback', BETA, BETA, {}, 'Unexpected rollback target'),
-            ('wrong-hash', 'rollback', BETA, STABLE, {'bad_hash': True}, 'Checksum mismatch'),
-            ('not-available', 'rollback', BETA, STABLE, {'unavailable': True}, 'Pinned stable package unavailable'),
-            ('wrong-main-version', 'main', STABLE, BETA, {}, 'Invalid stable version'),
-            ('wrong-test-version', 'test', STABLE, STABLE, {}, 'Invalid test version')):
+            ('wrong-current', 'rollback', STABLE, PREVIOUS, {}, 'only allowed'),
+            ('wrong-files', 'rollback', BETA, PREVIOUS, {'before_disk': STABLE}, 'only allowed'),
+            ('wrong-target', 'rollback', BETA, STABLE, {}, 'Unexpected rollback target'),
+            ('wrong-hash', 'rollback', BETA, PREVIOUS, {'bad_hash': True}, 'Checksum mismatch'),
+            ('not-available', 'rollback', BETA, PREVIOUS, {'unavailable': True}, 'Pinned stable package unavailable'),
+            ('wrong-main-version', 'main', PREVIOUS, BETA, {}, 'Invalid stable version'),
+            ('wrong-test-version', 'test', PREVIOUS, STABLE, {}, 'Invalid test version')):
         code, out, events = shell_case(root, name, branch, before, target, **kwargs)
         assert code != 0 and expected in out and ' --force-' not in events, (out, events)
         assert 'github.com/OliOli2013/PanelAIO-Plugin/releases/download/' not in events, events
-    code, out, events = shell_case(root, 'failed-post-verify', 'rollback', BETA, STABLE, bad_after=True)
+    code, out, events = shell_case(root, 'failed-post-verify', 'rollback', BETA, PREVIOUS, bad_after=True)
     assert code != 0 and 'Installed files have wrong version' in out, out
 
 
@@ -213,7 +228,7 @@ def exercise_ui():
         state['finish']({'success': True})  # missing file verification must not switch
         assert channel.value == 'test' and not state.get('config_saved')
         panel._do_stable_rollback(True)
-        state['version'] = STABLE
+        state['version'] = PREVIOUS
         state['finish']({'success': True})
         assert channel.value == 'stable' and state['config_saved']
         panel._do_stable_rollback(True)
@@ -225,7 +240,7 @@ def exercise_ui():
 
 
 if __name__ == '__main__':
-    root = tempfile.mkdtemp(prefix='aio-beta-test-')
+    root = tempfile.mkdtemp(prefix='aio-update-test-')
     try:
         exercise_shell(root)
         exercise_ui()

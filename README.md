@@ -1,4 +1,12 @@
-# 📺 AIO Panel 18.2.2 RC10 — wersja testowa standardowa
+# 📺 AIO Panel 18.2.5-r1 (Test / Beta) — wersja testowa standardowa
+
+Baza: [18.2.5 Stable](https://github.com/OliOli2013/PanelAIO-Plugin/tree/18.2.5) z obsługą EPGImport z feedu OpenPLi. Przed testami wykonaj kopię list kanałów i konfiguracji. Nie instaluj tej edycji na HD Satelit +hds2.
+
+- Na końcu „List kanałów” są **Vhannibal — AutoSetting** oraz **Ciefp — wybierz listę**. Vhannibal otwiera już zainstalowaną wtyczkę lub pokazuje adres autora i opcję QR. Ciefp pobiera katalog wariantów po wybraniu pozycji. Przed instalacją wybierasz zachowanie własnych bukietów, pełną wymianę lub anulowanie.
+- Listy AIO Team wyświetlają autora i datę tylko raz.
+- Powtórny import oscam.srvid i oscam.srvid2 zachowuje różne wpisy o tym samym identyfikatorze. Okno postępu zamyka się również przy błędzie uruchamiania zadania.
+
+### Pozostałe funkcje
 
 - Softcam / OSCam pokazuje wersje OSCam Master Zeroconf i NCam z indeksu feedu tunera.
 - Menu jest przygotowywane pod widoczną czołówką, bez chwilowego powrotu do obrazu TV.
@@ -8,15 +16,16 @@
 - Pełnoekranowa czołówka AIO Panel / AIO Hub Enigma 2 na wzór IPTV Dream. Animacja trwa ok. 2,4 s, a przy wolnym źródle czołówka może zostać na ekranie do 8 s od rozpoczęcia sprawdzania. Pasek pokazuje postęp, tekst podaje maksymalny czas czekania. OK pomija, EXIT wychodzi. Wyłącznik: AIO / Aktualizacje → Czołówka startowa.
 - W „Moje projekty” status NeoRadio, PiconUpdatera i E2 Doctor. INFO pokazuje wersje, zgodność i źródło; zielony zachowuje dostęp do podglądu, jeśli jest dostępny.
 - Po nieudanej instalacji można przejrzeć i zapisać lokalny, ograniczony raport. Panel niczego nie wysyła.
-- Nie zmieniono HD Satelit, Superkonfiguratora ani list kanałów. Numer kompilacji dla aktualizatora: 18.2.2-r10.
 
 ### Aktualizacja z pilota i powrót
 
 1. W AIO Panel otwórz **AIO / Aktualizacje → Kanał aktualizacji Stable/Test** i wybierz **Test / Beta**.
-2. Wybierz **Aktualizacja Wtyczki** i potwierdź wydanie **18.2.2-r10**. Po potwierdzeniu instalacji uruchom ponownie GUI.
-3. Aby wrócić, otwórz **AIO / Aktualizacje → Powrót do Stable 18.2.1**. Potwierdź i po zakończeniu ponownie uruchom GUI. Po sprawdzeniu instalacji panel przełączy kanał na Stable.
+2. Naciśnij niebieski przycisk **Aktualizacja** i potwierdź wydanie **18.2.5-r1**. Po potwierdzeniu instalacji uruchom ponownie GUI.
+3. Aby wrócić, otwórz **AIO / Aktualizacje → Powrót do Stable 18.2.5**. Potwierdź i po zakończeniu ponownie uruchom GUI. Po sprawdzeniu instalacji panel przełączy kanał na Stable.
 
-Poniższa dokumentacja dotyczy oficjalnego wydania 18.2.1, które nadal pozostaje w kanale Stable.
+[IPK](release/enigma2-plugin-extensions-panelaio_18.2.5-r1_all.ipk) · [DEB](release/enigma2-plugin-extensions-panelaio_18.2.5-r1_all.deb) · [Sumy kontrolne](SHA256SUMS.txt)
+
+Poniżej archiwalna dokumentacja 18.2.1. Dla tej bety użyj powyższych pakietów i instrukcji, a nie starszych odnośników z archiwum.
 
 # 📺 AIO Panel 18.2.1 — centrum zarządzania Enigma2
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.2-r10
+Wersja 18.2.5-r1
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.2-r10")
+VER = _read_local_version("18.2.5-r1")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -936,12 +936,16 @@ def run_command_in_background(session, title, cmd_list, callback_on_finish=None,
                 message += '\n\n' + ensure_unicode(result.get('stderr') or result.get('stdout') or '')[-800:]
             show_message_compat(session, message, MessageBox.TYPE_INFO if ok else MessageBox.TYPE_ERROR, timeout=0)
 
-    thread = Thread(target=command_thread)
     try:
-        thread.setDaemon(True)
-    except Exception:
-        pass
-    thread.start()
+        thread = Thread(target=command_thread)
+        thread.daemon = True
+        thread.start()
+    except Exception as exc:
+        # A receiver low on resources can refuse to start a thread. Do not
+        # leave the non-dismissible progress dialog open in that case.
+        state['result'] = {'success': False, 'returncode': 127, 'stdout': '',
+                           'stderr': ensure_unicode(exc), 'failed_command': '', 'commands': []}
+        on_finish_thread()
 
 # Funkcja konsoli (teraz używana do diagnostyki i instalatorów zewnętrznych)
 def console_screen_open(session, title, cmds_with_args, callback=None, close_on_finish=False):
@@ -2089,12 +2093,12 @@ SOFTCAM_AND_PLUGINS_PL = [
     ("⚙️ StreamlinkProxy - Instalator", "opkg:enigma2-plugin-extensions-streamlinkproxy"),
     ("🛠 AJPanel - Instalator", "remote_script:https://raw.githubusercontent.com/AMAJamry/AJPanel/main/installer.sh"),
     ("▶️ E2iPlayer Master - Instalacja/Aktualizacja", "CMD:INSTALL_E2IPLAYER"),
-    ("📅 EPG Import - Instalator", "remote_script_bash:https://raw.githubusercontent.com/Belfagor2005/EPGImport-99/main/installer.sh"),
+    ("📅 EPG Import - Instalator", "feed:epgimport"),
     ("📺 Simple IPTV EPG - Instalator", "remote_script:https://raw.githubusercontent.com/OliOli2013/SimpleIPTV_EPG/main/installer.sh"),
     ("📡 PP Channel Sync - Instalator", "remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh"),
     ("📻 NeoRadio Online - Instalator", "safe_ipk:https://github.com/OliOli2013/NeoRadio/releases/latest/download/enigma2-plugin-extensions-neoradio_all.ipk|^(enigma2-plugin-extensions-neoradio(?:online|-online)?|neoradio)$"),
     ("📺 Bouquet Maker Xtream - Instalator", "CMD:INSTALL_BMX_SAFE"),
-    ("🔄 MyUpdater v5.1 - Instalator", "CMD:INSTALL_MYUPDATER"),
+    ("🔄 MyUpdater v5.2 - Instalator", "CMD:INSTALL_MYUPDATER"),
     ("📺 JediMakerXtream 6.37 (GitHub) - Instalator", "CMD:INSTALL_JEDI_GITHUB"),
     ("▶️ YouTube - Instalator", "safe_ipk:https://github.com/Taapat/enigma2-plugin-youtube/releases/download/git1294/enigma2-plugin-extensions-youtube_py3-git1294-cbcf8b0-r0.0.ipk|^enigma2-plugin-extensions-youtube(?:_[A-Za-z0-9.+-]+)?$"),
     ("📦 J00zeks Feed (Repo Installer)", "CMD:INSTALL_J00ZEK_REPO"),
@@ -2143,12 +2147,12 @@ SOFTCAM_AND_PLUGINS_EN = [
     ("⚙️ StreamlinkProxy - Installer", "opkg:enigma2-plugin-extensions-streamlinkproxy"),
     ("🛠 AJPanel - Installer", "remote_script:https://raw.githubusercontent.com/AMAJamry/AJPanel/main/installer.sh"),
     ("▶️ E2iPlayer Master - Install/Update", "CMD:INSTALL_E2IPLAYER"),
-    ("📅 EPG Import - Installer", "remote_script_bash:https://raw.githubusercontent.com/Belfagor2005/EPGImport-99/main/installer.sh"),
+    ("📅 EPG Import - Installer", "feed:epgimport"),
     ("📺 Simple IPTV EPG - Installer", "remote_script:https://raw.githubusercontent.com/OliOli2013/SimpleIPTV_EPG/main/installer.sh"),
     ("📡 PP Channel Sync - Installer", "remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh"),
     ("📻 NeoRadio Online - Installer", "safe_ipk:https://github.com/OliOli2013/NeoRadio/releases/latest/download/enigma2-plugin-extensions-neoradio_all.ipk|^(enigma2-plugin-extensions-neoradio(?:online|-online)?|neoradio)$"),
     ("📺 Bouquet Maker Xtream - Installer", "CMD:INSTALL_BMX_SAFE"),
-    ("🔄 MyUpdater v5.1 - Installer", "CMD:INSTALL_MYUPDATER"),
+    ("🔄 MyUpdater v5.2 - Installer", "CMD:INSTALL_MYUPDATER"),
     ("📺 JediMakerXtream 6.37 (GitHub) - Installer", "CMD:INSTALL_JEDI_GITHUB"),
     ("▶️ YouTube - Installer", "safe_ipk:https://github.com/Taapat/enigma2-plugin-youtube/releases/download/git1294/enigma2-plugin-extensions-youtube_py3-git1294-cbcf8b0-r0.0.ipk|^enigma2-plugin-extensions-youtube(?:_[A-Za-z0-9.+-]+)?$"),
     ("📦 J00zeks Feed (Repo Installer)", "CMD:INSTALL_J00ZEK_REPO"),
@@ -2311,7 +2315,7 @@ COL_TITLES = {
 # === SORTOWANIE I FILTROWANIE LIST KANAŁÓW v14.0.1 ===
 # Repozytorium AIO pozostaje źródłem podstawowym. S4aUpdater uzupełnia je
 # wszystkimi listami z ostatnich 12 miesięcy. Listy Bzyk83 są wykluczone ze
-# wszystkich źródeł. Vhannibal pozostaje na końcu listy zgodnie z układem AIO.
+# wszystkich źródeł. Na końcu są osobne pozycje Vhannibal i Ciefp.
 CHANNEL_LIST_EXCLUDED_CREATORS = (
     u"bzyk83", u"bzyk 83", u"bzyk_83", u"bzyk-83",
     u"azman", u"az man", u"azman list", u"azman settings"
@@ -2351,8 +2355,9 @@ def _is_excluded_channel_list_item(name, action=""):
     return _channel_item_matches_creator(name, action, CHANNEL_LIST_EXCLUDED_CREATORS)
 
 
-def _is_vhannibal_channel_list_item(name, action=""):
-    return _channel_item_matches_creator(name, action, (u"vhannibal", u"vhanibal"))
+def _is_provider_archive(name, action):
+    return (action.startswith(('archive:', 's4archive:')) and
+            _channel_item_matches_creator(name, action, ('vhannibal', 'vhanibal', 'ciefp')))
 
 
 def _make_date_key(year, month=0, day=0):
@@ -2485,7 +2490,6 @@ def _dedupe_channel_lists(items):
 def _sort_channel_lists_v12(items):
     regular = []
     separators = []
-    vhannibal = []
     for index, item in enumerate(items or []):
         try:
             name, action = item[0], item[1]
@@ -2494,16 +2498,10 @@ def _sort_channel_lists_v12(items):
         if action == "SEPARATOR":
             separators.append((index, item))
             continue
-        row = (-_extract_channel_date_key(name, action), index, item)
-        if _is_vhannibal_channel_list_item(name, action):
-            vhannibal.append(row)
-        else:
-            regular.append(row)
+        regular.append((-_extract_channel_date_key(name, action), index, item))
     regular.sort(key=lambda row: (row[0], row[1]))
-    vhannibal.sort(key=lambda row: (row[0], row[1]))
     ordered = [row[2] for row in regular]
     ordered.extend([row[1] for row in separators])
-    ordered.extend([row[2] for row in vhannibal])
     return ordered
 
 
@@ -2532,10 +2530,23 @@ def _prepare_channel_lists_v1201(repo_lists, s4a_lists_full):
 
     # Repo is first, so an identical list from S4a does not replace the
     # maintained AIO copy. Every other current S4a creator remains visible.
-    return _sort_channel_lists_v12(_dedupe_channel_lists(repo_filtered + s4a_filtered))
+    rows = [row for row in repo_filtered + s4a_filtered if not _is_provider_archive(*row[:2])]
+    return _sort_channel_lists_v12(_dedupe_channel_lists(rows))
 
 
 # === FUNKCJE ŁADOWANIA DANYCH (GLOBALNE) ===
+
+def _format_repo_archive_title(name, author, version):
+    # Older manifests include the author and date in the title; newer ones
+    # leave author empty. Preserve the release date used for sorting and INFO.
+    if name.lower().startswith('aio team ') or author.lower() == 'aio team':
+        name = re.sub(r'^(?:Polska\s+|AIO Team\s+)+', '', name, flags=re.I)
+        name = re.sub(r'\s*(?:-\s*)?\(?(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})\)?$', '', name)
+        name = re.sub(r'\s*(?:-\s*)?AIO (?:Team|Panel)$', '', name, flags=re.I)
+        name = ' '.join(name.replace('(', ' ').replace(')', ' ').split())
+        return u'📡 AIO Team {} - ({})'.format(name, version)
+    return u'📡 {} - {} ({})'.format(name, author, version)
+
 
 def _get_lists_from_repo_sync(cache_only=False):
     manifest_url = "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Lists/main/manifest.json"
@@ -2601,7 +2612,7 @@ def _get_lists_from_repo_sync(cache_only=False):
                 lists_menu.append((menu_title, action))
             else:
                 version = ensure_unicode(item.get('version', '')).strip() or 'brak daty'
-                menu_title = '📡 {} - {} ({})'.format(name, author, version)
+                menu_title = _format_repo_archive_title(name, author, version)
                 action = 'archive:{}'.format(url)
                 lists_menu.append((menu_title, action))
                 channel_info.register(menu_title, action, name, author, version,
@@ -2884,6 +2895,7 @@ def _scan_channel_provider(key, loader, previous, apply):
         rows = list(previous)
     rows = [item for item in rows
             if not _is_excluded_channel_list_item(item[0], item[1])
+            and not _is_provider_archive(item[0], item[1])
             and _channel_item_is_recent(item, source='repo' if key == 'repo_lists' else 's4a')]
     # Check the latest releases first; the displayed order remains the
     # normal catalogue sort, independent of which HTTP request finishes first.
@@ -2957,7 +2969,7 @@ def _get_levi45_available_version_sync():
             from urllib.request import Request, urlopen
         except ImportError:
             from urllib2 import Request, urlopen
-        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.1'})
+        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.5-r1'})
         response = urlopen(request, timeout=7)
         content = response.read(16384)
         response.close()
@@ -3330,6 +3342,7 @@ class AIOLoadingScreen(Screen):
         from Plugins.SystemPlugins.PanelAIO.core.feed_inventory import skin_packages
         candidates = [item for source, rows in (('repo', repo_lists), ('s4a', s4a_lists_full))
                       for item in rows if not _is_excluded_channel_list_item(item[0], item[1])
+                      and not _is_provider_archive(item[0], item[1])
                       and _channel_item_is_recent(item, source=source)]
         all_checked = filter_lists(candidates)
         checked_actions = set(item[1] for item in all_checked)
@@ -4747,7 +4760,7 @@ FUNCTION_DESCRIPTIONS = {
         "📺 Listy Kanałów": "Zarządzanie listami kanałów: instalacja, aktualizacja i przywracanie.\nObsługa importu list IPTV (M3U) oraz szybki powrót do poprzedniego stanu.",
         "📡 Paweł Pawełek HB 13E (04.01.2026)": "Oficjalna lista kanałów dla HotBird 13E.\nInstalacja listy wraz z automatycznym odświeżeniem bouquetów w Enigma2.",
         "📺 XStreamity - Instalator": "Instaluje XStreamity (IPTV).\nObsługa M3U oraz Xtream Codes; po instalacji uruchom z menu Wtyczki.",
-        "📹 OpenCamView - Instalator": "Instaluje lub aktualizuje OpenCamView 2.0.1 — podgląd kamer IP, RTSP i ONVIF.\nWymaga Python 3. Po instalacji zrestartuj GUI Enigma2.",
+        "📹 OpenCamView - Instalator": "Instaluje lub aktualizuje OpenCamView 2.0.3 — podgląd kamer IP, RTSP i ONVIF.\nWymaga Python 3. Po instalacji zrestartuj GUI Enigma2.",
         "📺 IPTV Dream - Instalator": "Instaluje IPTV Dream (zaawansowany odtwarzacz IPTV).\nWymagane biblioteki możesz doinstalować z pozycji zależności IPTV.",
         "🩺 E2 Doctor - Instalator (Python 3)": "Instaluje E2 Doctor z oficjalnego repozytorium autora.\nNarzędzie wykonuje diagnostykę tunera i bezpieczne naprawy; pozycja jest dostępna wyłącznie na Pythonie 3.",
         "📦 Konfiguracja IPTV - zależności": "Instaluje wymagane zależności/biblioteki dla wtyczek IPTV.\nZalecane uruchomienie przed instalacją playerów IPTV.",
@@ -4766,11 +4779,11 @@ FUNCTION_DESCRIPTIONS = {
         "⚙️ ServiceApp - Instalator": "Instaluje ServiceApp (alternatywny odtwarzacz) dla lepszej obsługi streamów IPTV.\nMoże wymagać restartu Enigma2 po instalacji.",
         "🛠 AJPanel - Instalator": "Instaluje AJPanel – zestaw narzędzi serwisowych i administracyjnych.\nPrzydatne do szybkiej diagnostyki i obsługi systemu.",
         "▶️ E2iPlayer Master - Instalacja/Aktualizacja": "Instaluje lub aktualizuje E2iPlayer (Master).\nDostarcza dostęp do wielu serwisów VOD/stream i narzędzi multimedialnych.",
-        "📅 EPG Import - Instalator": "Instaluje EPGImport – automatyczny import programu TV.\nPo instalacji skonfiguruj źródła EPG i harmonogram aktualizacji.",
+        "📅 EPG Import - Instalator": "Instaluje EPGImport z repozytorium systemu tunera. Jeśli są dostępne, dołącza źródła programu TV.\nPo instalacji skonfiguruj źródła EPG i harmonogram aktualizacji.",
         "📻 NeoRadio Online - Instalator": "Instaluje NeoRadio Online z najnowszej paczki GitHub.\nPo instalacji wykonuje restart GUI, aby wtyczka była od razu widoczna.",
         "📺 Bouquet Maker Xtream - Instalator": "Instaluje Bouquet Maker Xtream 1.76-20260510 z archiwum GitHub.\nPo skopiowaniu plików wykonuje restart Enigma2, aby plugin był widoczny w menu.",
         "🔄 S4aUpdater - Instalator": "Instaluje S4aUpdater do aktualizacji wybranych dodatków.\nUłatwia utrzymanie wtyczek w aktualnej wersji bez ręcznej instalacji.",
-        "🔄 MyUpdater v5.1 - Instalator": "Instaluje MyUpdater v5.1 z oficjalnego skryptu instalacyjnego.\nSłuży do aktualizacji i utrzymania dodatków bez ręcznego pobierania paczek.",
+        "🔄 MyUpdater v5.2 - Instalator": "Instaluje MyUpdater v5.2 z oficjalnego skryptu instalacyjnego.\nSłuży do aktualizacji i utrzymania dodatków bez ręcznego pobierania paczek.",
         "📺 JediMakerXtream - Instalator": "Instaluje JediMakerXtream do budowy bukietów IPTV z kont Xtream.\nPo instalacji dodaj dane logowania i wygeneruj listę/bukiety.",
         "▶️ YouTube - Instalator": "Instaluje wtyczkę YouTube dla Enigma2.\nMoże wymagać dodatkowych bibliotek zależnych od obrazu.",
         "📦 J00zeks Feed (Repo Installer)": "Dodaje repozytorium J00zeks (feed) do systemu.\nPo instalacji możesz pobierać jego wtyczki z poziomu Menedżera wtyczek.",
@@ -4785,6 +4798,8 @@ FUNCTION_DESCRIPTIONS = {
         ">>> Super Konfigurator (Pierwsza Instalacja)": "Automatyczna pierwsza konfiguracja tunera.\n\nWykonuje kolejno:\n- instalację listy kanałów (Polska 13E AIO Panel)\n- instalację obsługi Softcam\n- instalację OSCam-Emu, ustawienie jako aktywny softcam i uruchomienie\n- pobranie piconów (Transparent)\nNa końcu przeładowuje listę kanałów. Restart GUI wykonujesz ręcznie tylko wtedy, gdy jest potrzebny.",
         "🗑️ Menadżer Deinstalacji": "Odinstalowywanie pakietów z systemu",
         "🔎 Sprawdź aktualizacje zainstalowanych wtyczek": "Sprawdza zainstalowane wtyczki i pokazuje dwie sekcje aktualizacji: OPKG oraz GitHub/Custom.\nPozwala uruchomić aktualizację tylko dla pozycji, dla których wykryto nowszą wersję.",
+        "Vhannibal — AutoSetting": "Otwórz wtyczkę Vhannibal AutoSetting lub zobacz, jak pobrać listy z oficjalnej strony autora.",
+        "Ciefp — wybierz listę": "Wybierz układ satelitów z katalogu Ciefp. Po wybraniu listy zdecydujesz, czy zachować własne bukiety.",
         "📡 Aktualizuj satellites.xml": "Pobiera i aktualizuje satellites.xml w systemie.\nPrzydatne przy dodawaniu nowych transponderów; zalecany restart Enigmy2.",
         "🖼️ Pobierz Picony (wybierz satelitę)": "Wybiera paczkę piconów 13E, 19.2E lub 13E+19.2E, a następnie katalog docelowy.\nMożesz wybrać lokalizację domyślną albo urządzenie zewnętrzne; po zakończeniu zalecany jest restart GUI lub pełny restart przy większych zmianach.",
         "📊 Monitor Systemowy": "Podgląd wykorzystania CPU, RAM, temperatury",
@@ -4829,7 +4844,7 @@ FUNCTION_DESCRIPTIONS = {
         "📺 Channel Lists": "Manage channel lists: install, update and restore.\nIncludes IPTV list import (M3U) and safe rollback to the previous state.",
         "📡 Paweł Pawełek HB 13E (04.01.2026)": "Official channel list for HotBird 13E.\nInstalls the bouquets and refreshes the Enigma2 channel lists automatically.",
         "📺 XStreamity - Installer": "Installs XStreamity (IPTV).\nSupports M3U and Xtream Codes; launch it from the Plugins menu after install.",
-        "📹 OpenCamView - Installer": "Installs or updates OpenCamView 2.0.1 — IP cameras, RTSP and ONVIF.\nRequires Python 3. Restart Enigma2 GUI after installation.",
+        "📹 OpenCamView - Installer": "Installs or updates OpenCamView 2.0.3 — IP cameras, RTSP and ONVIF.\nRequires Python 3. Restart Enigma2 GUI after installation.",
         "📺 IPTV Dream - Installer": "Installs IPTV Dream (advanced IPTV player).\nIf needed, install IPTV dependencies from the dedicated dependencies entry.",
         "🩺 E2 Doctor - Installer (Python 3)": "Installs E2 Doctor from the author’s official repository.\nThe plugin provides receiver diagnostics and safe repairs; this entry is available on Python 3 only.",
         "📦 IPTV Configuration - dependencies": "Installs required IPTV packages/libraries.\nRecommended to run before installing IPTV players.",
@@ -4847,11 +4862,11 @@ FUNCTION_DESCRIPTIONS = {
         "⚙️ ServiceApp - Installer": "Installs ServiceApp (alternative playback engine) for improved IPTV/stream handling.\nMay require Enigma2 restart after installation.",
         "🛠 AJPanel - Installer": "Installs AJPanel – a set of service/administration tools.\nUseful for quick maintenance and diagnostics.",
         "▶️ E2iPlayer Master - Install/Update": "Installs or updates E2iPlayer (Master).\nProvides access to multiple streaming/VOD sources and media tools.",
-        "📅 EPG Import - Installer": "Installs EPGImport for automatic EPG data import.\nAfter install, set sources and schedule periodic updates.",
+        "📅 EPG Import - Installer": "Installs EPGImport from the receiver feed, including guide sources when available.\nAfter install, set sources and schedule periodic updates.",
         "📻 NeoRadio Online - Installer": "Installs NeoRadio Online from the latest GitHub package.\nAfter installation it restarts the GUI so the plugin appears immediately.",
         "📺 Bouquet Maker Xtream - Installer": "Installs Bouquet Maker Xtream 1.76-20260510 from the GitHub archive.\nAfter copying files it restarts Enigma2 so the plugin appears in the menu.",
         "🔄 S4aUpdater - Installer": "Installs S4aUpdater to keep selected add-ons up to date.\nReduces manual package installs/updates.",
-        "🔄 MyUpdater v5.1 - Installer": "Installs MyUpdater v5.1 using the official installer script.\nHelps keep selected add-ons updated without manual package downloads.",
+        "🔄 MyUpdater v5.2 - Installer": "Installs MyUpdater v5.2 using the official installer script.\nHelps keep selected add-ons updated without manual package downloads.",
         "📺 JediMakerXtream - Installer": "Installs JediMakerXtream to build IPTV bouquets from Xtream accounts.\nAdd your credentials and generate bouquets after installation.",
         "▶️ YouTube - Installer": "Installs the YouTube plugin for Enigma2.\nRequired dependencies vary by image.",
         "📦 J00zeks Feed (Repo Installer)": "Adds the J00zek feed repository to your system.\nAfterwards, install his plugins via the Plugin Manager.",
@@ -4865,6 +4880,8 @@ FUNCTION_DESCRIPTIONS = {
         "✨ Super Setup Wizard (First Installation)": "First time tuner setup assistant",
         ">>> Super Setup Wizard (First Installation)": "Automatic first-time receiver setup.\n\nRuns in order:\n- install channel list (Polska 13E AIO Panel)\n- install Softcam support\n- install OSCam-Emu, select it as the active softcam and start it\n- download picons (Transparent)\nFinally reloads the channel list. Restart the GUI manually only if required.",
         "🗑️ Uninstallation Manager": "Uninstall packages from system",
+        "Vhannibal — AutoSetting": "Open Vhannibal AutoSetting or see how to get lists from the official website.",
+        "Ciefp — select a list": "Choose a satellite combination from Ciefp. You can keep your own bouquets or replace the list.",
         "📡 Update satellites.xml": "Downloads and updates satellites.xml in your system.\nRecommended after changes: restart Enigma2 for full effect.",
         "🖼️ Download Picons (choose satellite)": "Choose picons for 13E, 19.2E or 13E+19.2E, then select the target directory.\nYou can keep the default path or choose an external device; GUI restart or a full reboot is recommended after larger changes.",
         "📊 System Monitor": "View CPU, RAM, temperature usage",
@@ -5228,6 +5245,8 @@ class PanelAIO(Screen):
         self._apply_focus()
     def update_function_description(self):
         """Aktualizuje opis funkcji na podstawie zaznaczonego elementu"""
+        if getattr(self, '_closed', False) or 'function_description' not in self:
+            return
         try:
             data_list = self.tabs[self.active_tab][1] if self.tabs and self.active_tab < len(self.tabs) else []
             if not data_list:
@@ -5282,8 +5301,8 @@ class PanelAIO(Screen):
             self["function_description"].setText(description)
 
         except Exception as e:
-            # W przypadku błędu po prostu wyczyść opis
-            self["function_description"].setText("")
+            if not getattr(self, '_closed', False) and 'function_description' in self:
+                self["function_description"].setText("")
 
     def menu_up(self):
         """Nawigacja UP zgodna z focusem (sidebar/content)."""
@@ -5363,8 +5382,8 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.2-r10':
-                label = ('Powrót do Stable 18.2.1' if lang == 'PL' else 'Restore Stable 18.2.1')
+            if _read_local_version('') == '18.2.5-r1':
+                label = ('Powrót do Stable 18.2.5' if lang == 'PL' else 'Restore Stable 18.2.5')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
                 try:
@@ -5718,29 +5737,29 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.2-r10':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z Beta 18.2.2-r10.' if pl else
-                                'Rollback is available only from Beta 18.2.2-r10.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.2.5-r1':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.5-r1.' if pl else
+                                'Rollback is available only from AIO Panel 18.2.5-r1.', MessageBox.TYPE_INFO)
             return
-        text = ('Przywrócić AIO Panel Stable 18.2.1?\n\nZmieni się tylko pakiet AIO Panel. '
+        text = ('Przywrócić AIO Panel Stable 18.2.5?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
-                'Restore AIO Panel Stable 18.2.1?\n\nOnly the AIO Panel package will change. '
+                'Restore AIO Panel Stable 18.2.5?\n\nOnly the AIO Panel package will change. '
                 'Restart the GUI manually after a successful install.')
         _safe_messagebox_open_now(self.sess, text, MessageBox.TYPE_YESNO, timeout=0,
                                   on_close=self._do_stable_rollback, default=False)
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.2-r10'):
+                or _read_local_version('') != '18.2.5-r1'):
             return
         self._self_update_running = True
-        title = 'Powrót do Stable 18.2.1' if self.lang == 'PL' else 'Restore Stable 18.2.1'
+        title = 'Powrót do Stable 18.2.5' if self.lang == 'PL' else 'Restore Stable 18.2.5'
         script = os.path.join(PLUGIN_PATH, 'installer.sh')
 
         def finished(result):
             self._self_update_running = False
             pl = self.lang == 'PL'
-            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.1')
+            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.5')
             settings_saved = False
             # The installer verifies package metadata and post-install payload.
             # Do not switch channels on any partial or failed rollback.
@@ -5757,18 +5776,18 @@ class PanelAIO(Screen):
             if getattr(self, '_closed', True):
                 return
             if not verified:
-                message = ('Nie potwierdzono powrotu do 18.2.1. Log: /tmp/aio_github_update.log' if pl else
-                           'Rollback to 18.2.1 not verified. Log: /tmp/aio_github_update.log')
+                message = ('Nie potwierdzono powrotu do 18.2.5. Log: /tmp/aio_github_update.log' if pl else
+                           'Rollback to 18.2.5 not verified. Log: /tmp/aio_github_update.log')
                 show_message_compat(self.sess, message, MessageBox.TYPE_ERROR, timeout=16)
                 return
             self.update_info = None
             self.set_language(self.lang)
             if settings_saved:
-                message = ('Przywrócono 18.2.1 i kanał Stable. Uruchom ponownie GUI.' if pl else
-                           'Restored 18.2.1 and the Stable channel. Restart the GUI.')
+                message = ('Przywrócono 18.2.5 i kanał Stable. Uruchom ponownie GUI.' if pl else
+                           'Restored 18.2.5 and the Stable channel. Restart the GUI.')
             else:
-                message = ('Przywrócono 18.2.1. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
-                           'Restored 18.2.1. After restarting the GUI, select the Stable channel manually.')
+                message = ('Przywrócono 18.2.5. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
+                           'Restored 18.2.5. After restarting the GUI, select the Stable channel manually.')
             show_message_compat(self.sess, message, MessageBox.TYPE_INFO, timeout=16)
 
         run_command_in_background(self.sess, title, ['/bin/sh %s rollback' % _safe_shell_arg(script)],
@@ -6632,7 +6651,39 @@ class PanelAIO(Screen):
             if _dispatch_modular_action(self, key):
                 return
             if key == 'SUPER_SETUP_WIZARD': self.run_super_setup_wizard()
-            elif key in ('INSTALL_AIOHD_NEXT', 'INSTALL_FURY_SKIN', 'INSTALL_JIHAD_SKIN', 'INSTALL_ADULT_XXX'):
+            elif key in ('INSTALL_AIOHD_NEXT', 'INSTALL_AIO_SUBS'):
+                from Plugins.SystemPlugins.PanelAIO.data.requested_installers import AIOHD_BUILDS, SUBTITLE_BUILDS
+                pl = self.lang == 'PL'
+                if IS_PY2:
+                    show_message_compat(self.sess, 'Wymagany Python 3.' if pl else 'Python 3 required.', MessageBox.TYPE_ERROR)
+                    return
+
+                def install_verified(url, digest, package):
+                    status = os.path.join(PLUGIN_TMP_PATH, 'project_%s_%s.status' % (os.getpid(), int(time.time() * 1000)))
+                    command = '/bin/sh %s %s %s %s %s' % tuple(_safe_shell_arg(x) for x in (
+                        os.path.join(PLUGIN_PATH, 'safe_ipk_install.sh'), url, '^' + package + '$', status, digest))
+                    run_command_in_background(self.sess, title, [command],
+                                              callback_on_finish=self._installation_callback(action=action, status_path=status))
+
+                if key == 'INSTALL_AIO_SUBS':
+                    fmt = 'ipk' if _command_exists('opkg') else 'deb'
+                    url, digest = SUBTITLE_BUILDS[fmt]
+                    install_verified(url, digest, 'enigma2-plugin-extensions-aionapisypl')
+                    return
+
+                def select_skin(choice):
+                    if not choice or choice[1] not in AIOHD_BUILDS:
+                        return
+                    version, digest = choice[1]
+                    url = ('https://github.com/OliOli2013/AIOHD-NEXT-Skin/releases/download/'
+                           '%s/enigma2-plugin-skins-aiohd-next_%s_all.ipk' % (version, version))
+                    install_verified(url, digest, 'enigma2-plugin-skins-aiohd-next')
+
+                choices = [('5.0.0-r0 Meridian', AIOHD_BUILDS[0]),
+                           ('5.1.0-r0 Meridian Pulse (test)', AIOHD_BUILDS[1])]
+                self.sess.openWithCallback(select_skin, ChoiceBox, list=choices,
+                    title='AIOHD NEXT — wybierz wydanie' if pl else 'AIOHD NEXT — choose a release')
+            elif key in ('INSTALL_FURY_SKIN', 'INSTALL_JIHAD_SKIN', 'INSTALL_ADULT_XXX'):
                 from Plugins.SystemPlugins.PanelAIO.data.requested_installers import COMMANDS
                 command = ('/bin/sh ' + _safe_shell_arg(os.path.join(PLUGIN_PATH, 'install_fury_package.sh'))) if key == 'INSTALL_FURY_SKIN' else self._safe_legacy_action_command(title, COMMANDS[key])
                 if key == 'INSTALL_JIHAD_SKIN' and 'enigma2-plugin-skins-jihad' in self.fetched_data_cache.get('available_skins', []):
@@ -6908,7 +6959,85 @@ class PanelAIO(Screen):
                 shutil.rmtree(work, ignore_errors=True)
         run_command_in_background(self.sess, title, [_download_shell_command(url, staged, 'file')], callback_on_finish=finished)
 
-    # --- NOWA, NAPRAWIONA FUNKCJA SRVID (Źródło: Aktualne repozytoria) ---
+    # Channel list providers (loaded on demand)
+    def open_vhannibal(self):
+        from Plugins.SystemPlugins.PanelAIO.core.channel_providers import VHANNIBAL_SITE, vhannibal_plugin
+        pl = self.lang == 'PL'
+        reason = (u'Nie znaleziono wtyczki Vhannibal AutoSetting.' if pl else
+                  u'Vhannibal AutoSetting was not found.')
+        try:
+            from Components.PluginComponent import plugins
+            plugin = vhannibal_plugin(plugins.getPlugins(PluginDescriptor.WHERE_PLUGINMENU))
+            if plugin is not None:
+                plugin(session=self.sess)
+                return
+        except Exception as exc:
+            _log_exception('Vhannibal AutoSetting', exc)
+            reason = (u'Nie udało się otworzyć Vhannibal AutoSetting.' if pl else
+                      u'Could not open Vhannibal AutoSetting.')
+        info = (u'Sprawdź dodatki w swoim systemie Enigma2. Po instalacji AutoSetting '
+                u'uruchom ponownie GUI.\n\nListy Hot Bird, Dual Feed, Motor i Multi znajdziesz '
+                u'u autora. Niebieski przycisk: kod QR.' if pl else
+                u'Check your Enigma2 plugin feed. Restart the GUI after installing AutoSetting.'
+                u'\n\nHot Bird, Dual Feed, Motor and Multi lists are on the official website. Blue: QR code.')
+        text = u'%s\n\n%s\n%s' % (reason, info, VHANNIBAL_SITE)
+        try:
+            from Plugins.SystemPlugins.PanelAIO.ui.screens.connect import AIOConnectTextScreen
+            self.sess.open(AIOConnectTextScreen, 'Vhannibal AutoSetting', text, qr_url=VHANNIBAL_SITE)
+        except Exception:
+            show_message_compat(self.sess, ensure_str(text), MessageBox.TYPE_INFO, timeout=0)
+
+    def open_ciefp(self):
+        from Plugins.SystemPlugins.PanelAIO.core.channel_providers import CIEFP_API, ciefp_choices
+        if self._closed or getattr(self, '_ciefp_loading', False):
+            return
+        self._ciefp_loading = True
+        start_tab = self.active_tab
+        previous = self['update_status'].getText()
+        notice = 'Pobieram katalog Ciefp…' if self.lang == 'PL' else 'Loading Ciefp…'
+        self['update_status'].setText(notice)
+
+        def loaded(rows):
+            self._ciefp_loading = False
+            if self._closed:
+                return
+            if self['update_status'].getText() == notice:
+                self['update_status'].setText(previous)
+            if self.active_tab != start_tab or not getattr(self, 'execing', True):
+                return
+            if not rows:
+                show_message_compat(self.sess, ('Katalog Ciefp niedostępny. Spróbuj ponownie później.'
+                                    if self.lang == 'PL' else 'Ciefp catalogue unavailable. Please try again later.'),
+                                    MessageBox.TYPE_ERROR)
+                return
+
+            def choose(row):
+                if self._closed or not row or row not in rows:
+                    return
+                # The standard installer asks preserve/replace/cancel before
+                # downloading and validates the selected archive before writing.
+                install_archive(self.sess, 'Ciefp ' + row[0], row[1],
+                                callback_on_finish=self.reload_settings_python, action_type='channels')
+
+            self.sess.openWithCallback(choose, ChoiceBox, list=rows,
+                                       title=('Ciefp — wybierz listę' if self.lang == 'PL' else 'Ciefp — select a list'))
+
+        def worker():
+            rows = []
+            try:
+                items = ciefp_choices(_fetch_json_url(CIEFP_API, timeout=10, tries=1))
+                rows = [(ensure_str(title), ensure_str(url)) for title, url in items]
+            except Exception as exc:
+                _log_exception('Ciefp catalogue', exc)
+            reactor.callFromThread(loaded, rows)
+
+        try:
+            thread = Thread(target=worker)
+            thread.daemon = True
+            thread.start()
+        except Exception:
+            loaded([])
+
     def _update_oscam_data(self, kind, urls, title):
         prepare_tmp_dir()
         token = '%s_%s' % (os.getpid(), int(time.time() * 1000))
@@ -7868,7 +7997,7 @@ class PanelAIO(Screen):
         # Upstream command requested by the author:
         # wget -q -O - https://raw.githubusercontent.com/OliOli2013/MyUpdater-Plugin/main/installer.sh | sh
         # AIO stages and validates it before execution.
-        title = "MyUpdater v5.1 - Instalator" if self.lang == 'PL' else "MyUpdater v5.1 - Installer"
+        title = "MyUpdater v5.2 - Instalator" if self.lang == 'PL' else "MyUpdater v5.2 - Installer"
         status = os.path.join(PLUGIN_TMP_PATH, 'myupdater_%s.status' % int(time.time() * 1000))
         script = os.path.join(PLUGIN_PATH, 'install_myupdater_safe.sh')
         command = '/bin/sh %s %s' % (_safe_shell_arg(script), _safe_shell_arg(status))
