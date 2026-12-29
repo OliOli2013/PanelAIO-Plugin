@@ -1,5 +1,5 @@
 #!/bin/sh
-# AIO Panel 18.2.6 — release builder for GitKraken/Linux.
+# AIO Panel 18.3.0 — release builder for GitKraken/Linux.
 # Creates real OPKG-compatible .ipk and dpkg-compatible .deb packages.
 set -eu
 export PYTHONDONTWRITEBYTECODE=1
@@ -7,7 +7,7 @@ export LC_ALL=C
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-1795132800}
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VERSION=$(tr -d '\r\n ' < "$ROOT/version.txt")
-[ "$VERSION" = 18.2.6 ] || { echo 'Expected AIO Panel 18.2.6' >&2; exit 1; }
+[ "$VERSION" = 18.3.0 ] || { echo 'Expected AIO Panel 18.3.0' >&2; exit 1; }
 PKG=enigma2-plugin-extensions-panelaio
 OUTDIR="$ROOT/release"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/panelaio18-build.XXXXXX")
@@ -53,6 +53,7 @@ python3 "$ROOT/tests/test_skin_feed.py"
 python3 "$ROOT/tests/test_epgimport_feed.py"
 python3 "$ROOT/tests/test_oscam_service_merge.py"
 python3 "$ROOT/tests/test_channel_providers.py"
+python3 "$ROOT/tests/test_aio_bouquets.py"
 python3 "$ROOT/tests/test_visual_18_2.py" "$DST"
 if [ -n "${AIO_TEST_PYTHON2:-}" ]; then
     "$AIO_TEST_PYTHON2" "$ROOT/tests/test_dashboard.py"

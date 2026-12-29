@@ -9,6 +9,7 @@ routing no longer needs to grow one giant conditional chain for every new featur
 """
 
 _METHODS = {
+    'LIST_AIO_IPTV': 'open_aio_iptv',
     'LIST_VHANNIBAL': 'open_vhannibal',
     'LIST_CIEFP': 'open_ciefp',
     'AIO_APPEARANCE': 'open_appearance',

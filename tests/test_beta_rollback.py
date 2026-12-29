@@ -14,10 +14,10 @@ import subprocess
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVIOUS = '18.2.5'
-STABLE = '18.2.6'
-BETA = '18.2.5-r1'
-PIN = '0bfcdb6b11b7fa8b2c2b4a4a59d8451dca73e9f9'
+PREVIOUS = '18.2.6'
+STABLE = '18.3.0'
+BETA = '18.3.0-r1'
+PIN = '0ad004b3addf911f99e13e7b8fe5d0a4fc17795f'
 
 HELPER = '''aio_acquire_lock() { AIO_LOCK_DIR="$1"; printf 'lock %s\\n' "$1" >> "$TRACE"; }
 aio_release_lock() { printf 'unlock %s\\n' "$AIO_LOCK_DIR" >> "$TRACE"; }
@@ -59,7 +59,7 @@ printf 'opkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
     list-installed) printf 'enigma2-plugin-extensions-panelaio - %s\\n' "$(cat "$DB")" ;;
     status) printf 'Status: install ok installed\\n' ;;
-    compare-versions) { [ "$2" = 18.2.6 ] || [ "$2" = 18.2.5-r1 ]; } && [ "$4" = 18.2.5 ] ;;
+    compare-versions) { [ "$2" = 18.3.0 ] || [ "$2" = 18.3.0-r1 ]; } && [ "$4" = 18.2.6 ] ;;
     --force-downgrade|--force-reinstall)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;
@@ -69,7 +69,7 @@ esac
 DPKG = '''#!/bin/sh
 printf 'dpkg %s\\n' "$*" >> "$TRACE"
 case "$1" in
-    --compare-versions) { [ "$2" = 18.2.6 ] || [ "$2" = 18.2.5-r1 ]; } && [ "$4" = 18.2.5 ] ;;
+    --compare-versions) { [ "$2" = 18.3.0 ] || [ "$2" = 18.3.0-r1 ]; } && [ "$4" = 18.2.6 ] ;;
     --force-downgrade|-i)
         printf '%s\\n' "$TARGET_VERSION" > "$DB"
         [ "$NO_VERIFY" = 1 ] || printf '%s\\n' "$TARGET_VERSION" > "$DST/version.txt" ;;

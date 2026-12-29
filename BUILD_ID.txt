@@ -1,4 +1,5 @@
-AIO Panel 18.2.6 | standard stable distribution
+AIO Panel 18.3.0 | standard stable distribution
+Optional AIO IPTV catalogue with per-bouquet service maps.
 Dashboard themes, PNG menu icons, skin previews and automatic wizard channel setup.
 Appearance editor startup fix for Enigma2 screen activation.
 Nine appearance themes with live preview, including a light palette.

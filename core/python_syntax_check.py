@@ -22,7 +22,7 @@ def check(root):
         files_to_check = [os.path.join(root, name) for name in (
             'plugin.py', 'runtime.py', 'legacy_plugin.py',
             'ui/modern.py', 'ui/appearance.py', 'ui/media_list.py', 'core/skin_previews.py',
-            'ui/main.py', 'ui/screens/connect.py')]
+            'ui/main.py', 'ui/screens/connect.py', 'core/aio_bouquets.py')]
     else:
         files_to_check = []
         for current, dirs, files in os.walk(root, onerror=report_walk_error):

@@ -1,10 +1,10 @@
 {
   "name": "AIO Panel",
-  "version": "18.2.6",
+  "version": "18.3.0",
   "package": "enigma2-plugin-extensions-panelaio",
   "channel": "stable",
-  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.6_all.ipk",
+  "ipk": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.3.0_all.ipk",
   "installer": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/installer.sh",
-  "changelog": "AIO Panel 18.2.6 Stable. Na końcu zakładki „Listy kanałów” znajdziesz Vhannibal AutoSetting i katalog Ciefp. Vhannibal otwiera zainstalowaną wtyczkę lub pokazuje stronę autora i opcję QR. W Ciefp wybierasz zestaw satelitów i tryb instalacji. Nazwy list AIO Team nie powtarzają już autora i daty.\n\nPonowna aktualizacja oscam.srvid i oscam.srvid2 zachowuje różne wpisy o wspólnym identyfikatorze. Poprawiono zamykanie panelu i obsługę błędu uruchamiania operacji.\n\nPrzed instalacją wykonaj kopię list i konfiguracji. Po aktualizacji uruchom ponownie GUI. Z wersji 18.2.5-r1 przejdź na kanał Stable i sprawdź aktualizacje. Opcja „Powrót do Stable 18.2.5” służy wyłącznie do cofania wersji.",
-  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.2.6_all.deb"
+  "changelog": "AIO Panel 18.3.0 Stable. W zakładce Listy kanałów wybierz AIO IPTV — dodatkowe bukiety. Wybierz kraj lub temat i sprawdź liczbę kanałów przed zatwierdzeniem. Panel dodaje lub odświeża tylko wybrany bukiet. Chroni lokalne zmiany i zapisuje identyfikatory do dopasowania piconów i EPG.\n\nPoprawiono licznik importu M3U. Panel pomija duplikaty adresów oraz pozycje bez HTTPS lub wymagające dodatkowych nagłówków. Dostępność stacji zależy od nadawcy i regionu.\n\nPo aktualizacji uruchom ponownie GUI. Powrót do Stable 18.2.6 dotyczy tylko pakietu AIO Panel.",
+  "deb": "https://raw.githubusercontent.com/OliOli2013/PanelAIO-Plugin/main/release/enigma2-plugin-extensions-panelaio_18.3.0_all.deb"
 }

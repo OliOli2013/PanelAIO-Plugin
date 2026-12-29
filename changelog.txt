@@ -1,7 +1,6 @@
-AIO Panel 18.2.6 Stable
+AIO Panel 18.3.0 Stable
+W zakładce Listy kanałów wybierz AIO IPTV — dodatkowe bukiety. Wybierz kraj lub temat i sprawdź liczbę kanałów przed zatwierdzeniem. Panel dodaje lub odświeża tylko wybrany bukiet. Chroni lokalne zmiany i zapisuje identyfikatory do dopasowania piconów i EPG.
 
-Na końcu zakładki „Listy kanałów” znajdziesz Vhannibal AutoSetting i katalog Ciefp. Vhannibal otwiera zainstalowaną wtyczkę lub pokazuje stronę autora i opcję QR. W Ciefp wybierasz zestaw satelitów i tryb instalacji. Nazwy list AIO Team nie powtarzają już autora i daty.
+Poprawiono licznik importu M3U. Panel pomija duplikaty adresów oraz pozycje bez HTTPS lub wymagające dodatkowych nagłówków. Dostępność stacji zależy od nadawcy i regionu.
 
-Ponowna aktualizacja oscam.srvid i oscam.srvid2 zachowuje różne wpisy o wspólnym identyfikatorze. Poprawiono zamykanie panelu i obsługę błędu uruchamiania operacji.
-
-Przed instalacją wykonaj kopię list i konfiguracji. Po aktualizacji uruchom ponownie GUI. Z wersji 18.2.5-r1 przejdź na kanał Stable i sprawdź aktualizacje. Opcja „Powrót do Stable 18.2.5” służy wyłącznie do cofania wersji.
+Po aktualizacji uruchom ponownie GUI. Powrót do Stable 18.2.6 dotyczy tylko pakietu AIO Panel.

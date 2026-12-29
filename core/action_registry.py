@@ -4,7 +4,7 @@ from __future__ import absolute_import, print_function
 """Metadata layer for actions. Runtime compatibility handlers remain in runtime.py while new actions use modular helpers."""
 
 NO_CONFIRM_EXACT = set([
-    'CMD:LIST_VHANNIBAL', 'CMD:LIST_CIEFP',
+    'CMD:LIST_AIO_IPTV', 'CMD:LIST_VHANNIBAL', 'CMD:LIST_CIEFP',
     'CMD:SHOW_AIO_INFO', 'CMD:NETWORK_DIAGNOSTICS', 'CMD:FREE_SPACE_DISPLAY',
     'CMD:UNINSTALL_MANAGER', 'CMD:MANAGE_DVBAPI', 'CMD:CHECK_FOR_UPDATES',
     'CMD:AIO_APPEARANCE', 'CMD:SUPER_SETUP_WIZARD', 'CMD:UPDATE_SATELLITES_XML', 'CMD:INSTALL_SERVICEAPP',

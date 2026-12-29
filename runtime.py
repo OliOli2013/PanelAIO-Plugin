@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Panel AIO
 by Paweł Pawełek | aio-iptv@wp.pl
-Wersja 18.2.6
+Wersja 18.3.0
 UNIVERSAL VERSION (Python 2 & Python 3 Compatible)
 
 Kompletna wersja repozytoryjna przygotowana do publikacji na GitHubie
@@ -465,7 +465,7 @@ def _read_local_version(default="0.0"):
     except Exception:
         return default
 
-VER = _read_local_version("18.2.6")
+VER = _read_local_version("18.3.0")
 # The interactive picon menu uses remote archives; never bundle them in IPK.
 # Full Super Configurator preserves its original picon URL and workflow.
 BASE_DEPENDENCIES_COMMAND = """set -e
@@ -2098,7 +2098,7 @@ SOFTCAM_AND_PLUGINS_PL = [
     ("📡 PP Channel Sync - Instalator", "remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh"),
     ("📻 NeoRadio Online - Instalator", "safe_ipk:https://github.com/OliOli2013/NeoRadio/releases/latest/download/enigma2-plugin-extensions-neoradio_all.ipk|^(enigma2-plugin-extensions-neoradio(?:online|-online)?|neoradio)$"),
     ("📺 Bouquet Maker Xtream - Instalator", "CMD:INSTALL_BMX_SAFE"),
-    ("🔄 MyUpdater v5.2 - Instalator", "CMD:INSTALL_MYUPDATER"),
+    ("🔄 MyUpdater v5.4 - Instalator", "CMD:INSTALL_MYUPDATER"),
     ("📺 JediMakerXtream 6.37 (GitHub) - Instalator", "CMD:INSTALL_JEDI_GITHUB"),
     ("▶️ YouTube - Instalator", "safe_ipk:https://github.com/Taapat/enigma2-plugin-youtube/releases/download/git1294/enigma2-plugin-extensions-youtube_py3-git1294-cbcf8b0-r0.0.ipk|^enigma2-plugin-extensions-youtube(?:_[A-Za-z0-9.+-]+)?$"),
     ("📦 J00zeks Feed (Repo Installer)", "CMD:INSTALL_J00ZEK_REPO"),
@@ -2152,7 +2152,7 @@ SOFTCAM_AND_PLUGINS_EN = [
     ("📡 PP Channel Sync - Installer", "remote_script:https://raw.githubusercontent.com/OliOli2013/PPChannelSync-Plugin/main/installer.sh"),
     ("📻 NeoRadio Online - Installer", "safe_ipk:https://github.com/OliOli2013/NeoRadio/releases/latest/download/enigma2-plugin-extensions-neoradio_all.ipk|^(enigma2-plugin-extensions-neoradio(?:online|-online)?|neoradio)$"),
     ("📺 Bouquet Maker Xtream - Installer", "CMD:INSTALL_BMX_SAFE"),
-    ("🔄 MyUpdater v5.2 - Installer", "CMD:INSTALL_MYUPDATER"),
+    ("🔄 MyUpdater v5.4 - Installer", "CMD:INSTALL_MYUPDATER"),
     ("📺 JediMakerXtream 6.37 (GitHub) - Installer", "CMD:INSTALL_JEDI_GITHUB"),
     ("▶️ YouTube - Installer", "safe_ipk:https://github.com/Taapat/enigma2-plugin-youtube/releases/download/git1294/enigma2-plugin-extensions-youtube_py3-git1294-cbcf8b0-r0.0.ipk|^enigma2-plugin-extensions-youtube(?:_[A-Za-z0-9.+-]+)?$"),
     ("📦 J00zeks Feed (Repo Installer)", "CMD:INSTALL_J00ZEK_REPO"),
@@ -2969,7 +2969,7 @@ def _get_levi45_available_version_sync():
             from urllib.request import Request, urlopen
         except ImportError:
             from urllib2 import Request, urlopen
-        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.2.6'})
+        request = Request(url, headers={'User-Agent': 'AIO-Panel/18.3.0'})
         response = urlopen(request, timeout=7)
         content = response.read(16384)
         response.close()
@@ -4783,7 +4783,7 @@ FUNCTION_DESCRIPTIONS = {
         "📻 NeoRadio Online - Instalator": "Instaluje NeoRadio Online z najnowszej paczki GitHub.\nPo instalacji wykonuje restart GUI, aby wtyczka była od razu widoczna.",
         "📺 Bouquet Maker Xtream - Instalator": "Instaluje Bouquet Maker Xtream 1.76-20260510 z archiwum GitHub.\nPo skopiowaniu plików wykonuje restart Enigma2, aby plugin był widoczny w menu.",
         "🔄 S4aUpdater - Instalator": "Instaluje S4aUpdater do aktualizacji wybranych dodatków.\nUłatwia utrzymanie wtyczek w aktualnej wersji bez ręcznej instalacji.",
-        "🔄 MyUpdater v5.2 - Instalator": "Instaluje MyUpdater v5.2 z oficjalnego skryptu instalacyjnego.\nSłuży do aktualizacji i utrzymania dodatków bez ręcznego pobierania paczek.",
+        "🔄 MyUpdater v5.4 - Instalator": "Instaluje MyUpdater v5.4 z oficjalnego skryptu instalacyjnego.\nSłuży do aktualizacji i utrzymania dodatków bez ręcznego pobierania paczek.",
         "📺 JediMakerXtream - Instalator": "Instaluje JediMakerXtream do budowy bukietów IPTV z kont Xtream.\nPo instalacji dodaj dane logowania i wygeneruj listę/bukiety.",
         "▶️ YouTube - Instalator": "Instaluje wtyczkę YouTube dla Enigma2.\nMoże wymagać dodatkowych bibliotek zależnych od obrazu.",
         "📦 J00zeks Feed (Repo Installer)": "Dodaje repozytorium J00zeks (feed) do systemu.\nPo instalacji możesz pobierać jego wtyczki z poziomu Menedżera wtyczek.",
@@ -4798,6 +4798,7 @@ FUNCTION_DESCRIPTIONS = {
         ">>> Super Konfigurator (Pierwsza Instalacja)": "Automatyczna pierwsza konfiguracja tunera.\n\nWykonuje kolejno:\n- instalację listy kanałów (Polska 13E AIO Panel)\n- instalację obsługi Softcam\n- instalację OSCam-Emu, ustawienie jako aktywny softcam i uruchomienie\n- pobranie piconów (Transparent)\nNa końcu przeładowuje listę kanałów. Restart GUI wykonujesz ręcznie tylko wtedy, gdy jest potrzebny.",
         "🗑️ Menadżer Deinstalacji": "Odinstalowywanie pakietów z systemu",
         "🔎 Sprawdź aktualizacje zainstalowanych wtyczek": "Sprawdza zainstalowane wtyczki i pokazuje dwie sekcje aktualizacji: OPKG oraz GitHub/Custom.\nPozwala uruchomić aktualizację tylko dla pozycji, dla których wykryto nowszą wersję.",
+        "AIO IPTV — dodatkowe bukiety": "Wybierz kraj lub temat. Po sprawdzeniu kanałów zatwierdź dodanie albo odświeżenie wybranego bukietu AIO. Własne bukiety pozostaną bez zmian.",
         "Vhannibal — AutoSetting": "Otwórz wtyczkę Vhannibal AutoSetting lub zobacz, jak pobrać listy z oficjalnej strony autora.",
         "Ciefp — wybierz listę": "Wybierz układ satelitów z katalogu Ciefp. Po wybraniu listy zdecydujesz, czy zachować własne bukiety.",
         "📡 Aktualizuj satellites.xml": "Pobiera i aktualizuje satellites.xml w systemie.\nPrzydatne przy dodawaniu nowych transponderów; zalecany restart Enigmy2.",
@@ -4866,7 +4867,7 @@ FUNCTION_DESCRIPTIONS = {
         "📻 NeoRadio Online - Installer": "Installs NeoRadio Online from the latest GitHub package.\nAfter installation it restarts the GUI so the plugin appears immediately.",
         "📺 Bouquet Maker Xtream - Installer": "Installs Bouquet Maker Xtream 1.76-20260510 from the GitHub archive.\nAfter copying files it restarts Enigma2 so the plugin appears in the menu.",
         "🔄 S4aUpdater - Installer": "Installs S4aUpdater to keep selected add-ons up to date.\nReduces manual package installs/updates.",
-        "🔄 MyUpdater v5.2 - Installer": "Installs MyUpdater v5.2 using the official installer script.\nHelps keep selected add-ons updated without manual package downloads.",
+        "🔄 MyUpdater v5.4 - Installer": "Installs MyUpdater v5.4 using the official installer script.\nHelps keep selected add-ons updated without manual package downloads.",
         "📺 JediMakerXtream - Installer": "Installs JediMakerXtream to build IPTV bouquets from Xtream accounts.\nAdd your credentials and generate bouquets after installation.",
         "▶️ YouTube - Installer": "Installs the YouTube plugin for Enigma2.\nRequired dependencies vary by image.",
         "📦 J00zeks Feed (Repo Installer)": "Adds the J00zek feed repository to your system.\nAfterwards, install his plugins via the Plugin Manager.",
@@ -4880,6 +4881,7 @@ FUNCTION_DESCRIPTIONS = {
         "✨ Super Setup Wizard (First Installation)": "First time tuner setup assistant",
         ">>> Super Setup Wizard (First Installation)": "Automatic first-time receiver setup.\n\nRuns in order:\n- install channel list (Polska 13E AIO Panel)\n- install Softcam support\n- install OSCam-Emu, select it as the active softcam and start it\n- download picons (Transparent)\nFinally reloads the channel list. Restart the GUI manually only if required.",
         "🗑️ Uninstallation Manager": "Uninstall packages from system",
+        "AIO IPTV — extra bouquets": "Choose a country or category, review the channel count and confirm. Only the selected AIO bouquet is added or refreshed.",
         "Vhannibal — AutoSetting": "Open Vhannibal AutoSetting or see how to get lists from the official website.",
         "Ciefp — select a list": "Choose a satellite combination from Ciefp. You can keep your own bouquets or replace the list.",
         "📡 Update satellites.xml": "Downloads and updates satellites.xml in your system.\nRecommended after changes: restart Enigma2 for full effect.",
@@ -5382,8 +5384,8 @@ class PanelAIO(Screen):
             intro_label = 'Czołówka startowa: ' if lang == 'PL' else 'Startup intro: '
             diag_menu.append((intro_label + ('ON' if startup_intro_setting().value else 'OFF'),
                               'CMD:AIO_STARTUP_INTRO'))
-            if _read_local_version('') == '18.2.6':
-                label = ('Powrót do Stable 18.2.5' if lang == 'PL' else 'Restore Stable 18.2.5')
+            if _read_local_version('') == '18.3.0':
+                label = ('Powrót do Stable 18.2.6' if lang == 'PL' else 'Restore Stable 18.2.6')
                 diag_menu.insert(3, (label, 'CMD:ROLLBACK_AIO_STABLE'))
             if self.update_info:
                 try:
@@ -5737,29 +5739,29 @@ class PanelAIO(Screen):
         if getattr(self, '_closed', True) or self._self_update_running:
             return
         pl = self.lang == 'PL'
-        if _read_local_version('') != '18.2.6':
-            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.2.6.' if pl else
-                                'Rollback is available only from AIO Panel 18.2.6.', MessageBox.TYPE_INFO)
+        if _read_local_version('') != '18.3.0':
+            show_message_compat(self.sess, 'Powrót jest dostępny tylko z AIO Panel 18.3.0.' if pl else
+                                'Rollback is available only from AIO Panel 18.3.0.', MessageBox.TYPE_INFO)
             return
-        text = ('Przywrócić AIO Panel Stable 18.2.5?\n\nZmieni się tylko pakiet AIO Panel. '
+        text = ('Przywrócić AIO Panel Stable 18.2.6?\n\nZmieni się tylko pakiet AIO Panel. '
                 'Po pomyślnej instalacji wykonaj ręcznie restart GUI.' if pl else
-                'Restore AIO Panel Stable 18.2.5?\n\nOnly the AIO Panel package will change. '
+                'Restore AIO Panel Stable 18.2.6?\n\nOnly the AIO Panel package will change. '
                 'Restart the GUI manually after a successful install.')
         _safe_messagebox_open_now(self.sess, text, MessageBox.TYPE_YESNO, timeout=0,
                                   on_close=self._do_stable_rollback, default=False)
 
     def _do_stable_rollback(self, confirmed):
         if (not confirmed or getattr(self, '_closed', True) or self._self_update_running
-                or _read_local_version('') != '18.2.6'):
+                or _read_local_version('') != '18.3.0'):
             return
         self._self_update_running = True
-        title = 'Powrót do Stable 18.2.5' if self.lang == 'PL' else 'Restore Stable 18.2.5'
+        title = 'Powrót do Stable 18.2.6' if self.lang == 'PL' else 'Restore Stable 18.2.6'
         script = os.path.join(PLUGIN_PATH, 'installer.sh')
 
         def finished(result):
             self._self_update_running = False
             pl = self.lang == 'PL'
-            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.5')
+            verified = bool(result and result.get('success') and _read_local_version('') == '18.2.6')
             settings_saved = False
             # The installer verifies package metadata and post-install payload.
             # Do not switch channels on any partial or failed rollback.
@@ -5776,18 +5778,18 @@ class PanelAIO(Screen):
             if getattr(self, '_closed', True):
                 return
             if not verified:
-                message = ('Nie potwierdzono powrotu do 18.2.5. Log: /tmp/aio_github_update.log' if pl else
-                           'Rollback to 18.2.5 not verified. Log: /tmp/aio_github_update.log')
+                message = ('Nie potwierdzono powrotu do 18.2.6. Log: /tmp/aio_github_update.log' if pl else
+                           'Rollback to 18.2.6 not verified. Log: /tmp/aio_github_update.log')
                 show_message_compat(self.sess, message, MessageBox.TYPE_ERROR, timeout=16)
                 return
             self.update_info = None
             self.set_language(self.lang)
             if settings_saved:
-                message = ('Przywrócono 18.2.5 i kanał Stable. Uruchom ponownie GUI.' if pl else
-                           'Restored 18.2.5 and the Stable channel. Restart the GUI.')
+                message = ('Przywrócono 18.2.6 i kanał Stable. Uruchom ponownie GUI.' if pl else
+                           'Restored 18.2.6 and the Stable channel. Restart the GUI.')
             else:
-                message = ('Przywrócono 18.2.5. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
-                           'Restored 18.2.5. After restarting the GUI, select the Stable channel manually.')
+                message = ('Przywrócono 18.2.6. Po restarcie GUI wybierz kanał Stable ręcznie.' if pl else
+                           'Restored 18.2.6. After restarting the GUI, select the Stable channel manually.')
             show_message_compat(self.sess, message, MessageBox.TYPE_INFO, timeout=16)
 
         run_command_in_background(self.sess, title, ['/bin/sh %s rollback' % _safe_shell_arg(script)],
@@ -6880,30 +6882,15 @@ class PanelAIO(Screen):
     def _parse_m3u_thread(self, tmp_path, bid, bname, work=None):
         result = {'success': False, 'stderr': ''}
         try:
-            if not os.path.isfile(tmp_path) or os.path.getsize(tmp_path) <= 0:
-                raise ValueError('Pusty plik M3U')
-            entries = ['#NAME {}\n'.format(_sanitize_service_name(bname, 'IPTV'))]
-            current_name = 'Kanał IPTV'
-            with io.open(tmp_path, 'r', encoding='utf-8-sig', errors='ignore') as handle:
-                for raw in handle:
-                    line = ensure_unicode(raw).strip()
-                    if line.upper().startswith('#EXTINF:'):
-                        current_name = _sanitize_service_name(line.split(',', 1)[1] if ',' in line else 'Kanał IPTV')
-                    elif re.match(r'^https?://', line, re.I):
-                        if not line.lower().startswith('https://'):
-                            continue
-                        entries.append('#SERVICE 4097:0:1:0:0:0:0:0:0:0:{}:{}\n'.format(_encode_service_url(line), current_name))
-                        entries.append('#DESCRIPTION {}\n'.format(current_name))
-                        current_name = 'Kanał IPTV'
-            if len(entries) <= 1:
-                raise ValueError('Brak prawidłowych strumieni HTTPS w M3U')
+            from Plugins.SystemPlugins.PanelAIO.core.aio_bouquets import LIMIT, parse_m3u
+            with open(tmp_path, 'rb') as handle:
+                content, channels, skipped = parse_m3u(handle.read(LIMIT + 1), ensure_unicode(bname))
             staged = os.path.join(work or PLUGIN_TMP_PATH, bid + '.new')
-            with io.open(staged, 'w', encoding='utf-8') as handle:
-                handle.writelines(entries)
+            with open(staged, 'wb') as handle:
+                handle.write(content)
                 handle.flush()
-                try: os.fsync(handle.fileno())
-                except Exception: pass
-            result = {'success': True, 'staged': staged, 'count': len(entries) - 1, 'work': work}
+                os.fsync(handle.fileno())
+            result = {'success': True, 'staged': staged, 'count': len(channels), 'skipped': skipped, 'work': work}
         except Exception as exc:
             result = {'success': False, 'stderr': ensure_unicode(exc), 'work': work}
         reactor.callFromThread(self._install_parsed_bouquet, result, bid)
@@ -6918,13 +6905,21 @@ class PanelAIO(Screen):
             stamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
             if os.path.isfile(target):
                 shutil.copy2(target, target + '.aio-bak-' + stamp)
-            os.rename(result['staged'], target)
+            # /tmp and /etc/enigma2 may be on different filesystems.
+            from Plugins.SystemPlugins.PanelAIO.core.aio_bouquets import _stage
+            with open(result['staged'], 'rb') as handle:
+                staged = _stage(target, handle.read())
+            try:
+                os.rename(staged, target)
+            finally:
+                if os.path.exists(staged): os.unlink(staged)
             current = _read_text_file(bouquets, '#NAME Bouquets (TV)\n')
             reference = '#SERVICE 1:7:1:0:0:0:0:0:0:0:FROM BOUQUET "{}" ORDER BY bouquet\n'.format(bid)
             if reference not in current:
                 _atomic_write(bouquets, current.rstrip('\n') + '\n' + reference)
             self.reload_settings_python()
-            show_message_compat(self.sess, 'Dodano kanały IPTV: %s' % result.get('count', '?'), timeout=6)
+            msg = ('Kanały IPTV: %d. Pominięto: %d.' if self.lang == 'PL' else 'IPTV channels: %d. Skipped: %d.')
+            show_message_compat(self.sess, msg % (result['count'], result['skipped']), timeout=6)
         except Exception as exc:
             show_message_compat(self.sess, 'Import M3U nie powiódł się:\n%s' % exc, MessageBox.TYPE_ERROR, timeout=12)
         finally:
@@ -6960,6 +6955,10 @@ class PanelAIO(Screen):
         run_command_in_background(self.sess, title, [_download_shell_command(url, staged, 'file')], callback_on_finish=finished)
 
     # Channel list providers (loaded on demand)
+    def open_aio_iptv(self):
+        from Plugins.SystemPlugins.PanelAIO.core.aio_bouquets import open_picker
+        open_picker(self, self.sess, 'update_status', self.lang)
+
     def open_vhannibal(self):
         from Plugins.SystemPlugins.PanelAIO.core.channel_providers import VHANNIBAL_SITE, vhannibal_plugin
         pl = self.lang == 'PL'
@@ -7997,7 +7996,7 @@ class PanelAIO(Screen):
         # Upstream command requested by the author:
         # wget -q -O - https://raw.githubusercontent.com/OliOli2013/MyUpdater-Plugin/main/installer.sh | sh
         # AIO stages and validates it before execution.
-        title = "MyUpdater v5.2 - Instalator" if self.lang == 'PL' else "MyUpdater v5.2 - Installer"
+        title = "MyUpdater v5.4 - Instalator" if self.lang == 'PL' else "MyUpdater v5.4 - Installer"
         status = os.path.join(PLUGIN_TMP_PATH, 'myupdater_%s.status' % int(time.time() * 1000))
         script = os.path.join(PLUGIN_PATH, 'install_myupdater_safe.sh')
         command = '/bin/sh %s %s' % (_safe_shell_arg(script), _safe_shell_arg(status))
